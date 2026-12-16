@@ -1,1261 +1,2608 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DL AUTO PEÇAS - Extrato de Crediário & Gestão de Clientes</title>
-    
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- Font Awesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
-    <!-- Google Fonts: Inter e Space Mono -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
-    
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        brand: {
-                            50: '#f0fdf4',
-                            100: '#dcfce7',
-                            500: '#22c55e',
-                            600: '#16a34a',
-                            700: '#15803d',
-                            800: '#166534',
-                            900: '#14532d',
-                        }
-                    },
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        receipt: ['"Space Mono"', 'monospace'],
+import React, { useState, useEffect } from 'react';
+import {
+  Box,
+  Smartphone,
+  QrCode,
+  Truck,
+  AlertTriangle,
+  Bell,
+  CheckCircle2,
+  Search,
+  Plus,
+  Printer,
+  Ruler,
+  ShieldCheck,
+  Clock,
+  FileText,
+  PackageCheck,
+  AlertOctagon,
+  Sliders,
+  Monitor,
+  Volume2,
+  Eye,
+  Trash2,
+  X,
+  Building2,
+  ScanLine,
+  Flashlight,
+  Camera,
+  PackagePlus,
+  ClipboardCheck,
+  Droplets,
+  ShieldAlert,
+  Share2,
+  RotateCcw,
+  UserCheck,
+  Wifi,
+  WifiOff,
+  Cloud
+} from 'lucide-react';
+import { initializeApp, getApps } from 'firebase/app';
+import { getDatabase, ref, onValue, set } from 'firebase/database';
+
+// ============================================================================
+// CONFIGURAÇÃO E INICIALIZAÇÃO DO FIREBASE REALTIME DATABASE (DL TRANSPORTES)
+// ============================================================================
+const firebaseConfig = {
+  apiKey: "AIzaSyB8CYwmjQZrkGwb1OFfg-D4tUOEQ626Lzc",
+  authDomain: "dltransportes-14dc2.firebaseapp.com",
+  databaseURL: "https://dltransportes-14dc2-default-rtdb.firebaseio.com",
+  projectId: "dltransportes-14dc2",
+  storageBucket: "dltransportes-14dc2.firebasestorage.app",
+  messagingSenderId: "893337948679",
+  appId: "1:893337948679:web:08bb625ca8a945051f90a2"
+};
+
+let firebaseDb = null;
+try {
+  const firebaseApp = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+  firebaseDb = getDatabase(firebaseApp);
+} catch (err) {
+  console.error('Erro ao inicializar Firebase:', err);
+}
+
+const FB_PATHS = {
+  ROOT: 'dl_auto_pecas_erp',
+  SKUS: 'dl_auto_pecas_erp/skus',
+  ORDERS: 'dl_auto_pecas_erp/pedidos',
+  OCCURRENCES: 'dl_auto_pecas_erp/ocorrencias',
+  ALERTS: 'dl_auto_pecas_erp/notificacoes'
+};
+
+// ============================================================================
+// CONSTANTES FIXAS DA EMPRESA (OBRIGATÓRIAS EM TODO O SISTEMA E ETIQUETAS)
+// ============================================================================
+const COMPANY_INFO = Object.freeze({
+  nome: 'DL AUTO PEÇAS',
+  cnpj: '18.615.637/0001-58',
+  cnpjCompleto: 'CNPJ: 18.615.637/0001-58'
+});
+
+const STORAGE_KEYS = {
+  SKUS: 'dl_autopecas_erp_skus_v1',
+  ORDERS: 'dl_autopecas_erp_orders_v1',
+  OCCURRENCES: 'dl_autopecas_erp_occurrences_v1',
+  ALERTS: 'dl_autopecas_erp_alerts_v1'
+};
+
+// ============================================================================
+// GERADOR DETERMINÍSTICO DE QR CODE SVG DE ALTA DENSIDADE
+// ============================================================================
+function HighDensityQRCode({
+  value = 'DL-AUTO-PECAS-QR',
+  size = 120,
+  className = '',
+  fgColor = '#0f172a',
+  bgColor = '#ffffff'
+}) {
+  const gridSize = 21;
+  let seed = 2166136261;
+  for (let i = 0; i < value.length; i++) {
+    seed ^= value.charCodeAt(i);
+    seed = Math.imul(seed, 16777619);
+  }
+
+  const isFinderArea = (r, c) => {
+    if (r < 8 && c < 8) return true;
+    if (r < 8 && c >= gridSize - 8) return true;
+    if (r >= gridSize - 8 && c < 8) return true;
+    return false;
+  };
+
+  const renderFinderPattern = (offsetX, offsetY) => (
+    <g key={`${offsetX}-${offsetY}`}>
+      <rect x={offsetX} y={offsetY} width={7} height={7} fill={fgColor} />
+      <rect x={offsetX + 1} y={offsetY + 1} width={5} height={5} fill={bgColor} />
+      <rect x={offsetX + 2} y={offsetY + 2} width={3} height={3} fill={fgColor} />
+    </g>
+  );
+
+  const modules = [];
+  for (let r = 0; r < gridSize; r++) {
+    for (let c = 0; c < gridSize; c++) {
+      if (isFinderArea(r, c)) continue;
+      if (r === 6 || c === 6) {
+        if ((r + c) % 2 === 0) {
+          modules.push(<rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill={fgColor} />);
+        }
+        continue;
+      }
+      const bitHash = Math.abs(Math.imul(seed ^ (r * 37 + c * 17), 2654435761));
+      if (bitHash % 100 < 48) {
+        modules.push(<rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill={fgColor} />);
+      }
+    }
+  }
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox={`-1 -1 ${gridSize + 2} ${gridSize + 2}`}
+      className={`select-none ${className}`}
+      style={{ backgroundColor: bgColor }}
+      aria-label={`QR Code: ${value}`}
+    >
+      <rect x={-1} y={-1} width={gridSize + 2} height={gridSize + 2} fill={bgColor} />
+      {renderFinderPattern(0, 0)}
+      {renderFinderPattern(gridSize - 7, 0)}
+      {renderFinderPattern(0, gridSize - 7)}
+      {modules}
+    </svg>
+  );
+}
+
+// ============================================================================
+// FUNÇÃO AUXILIAR DE HASH SHA-256 SIMULADO DETERMINÍSTICO PARA AUDITORIA
+// ============================================================================
+function generateAuditHash(payloadString) {
+  let h1 = 0xdeadbeef ^ payloadString.length;
+  let h2 = 0x41c6ce57 ^ payloadString.length;
+  for (let i = 0; i < payloadString.length; i++) {
+    const ch = payloadString.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  const hex1 = (h1 >>> 0).toString(16).padStart(8, '0').toUpperCase();
+  const hex2 = (h2 >>> 0).toString(16).padStart(8, '0').toUpperCase();
+  return `SHA256:${hex1}${hex2}-DLAP`;
+}
+
+// ============================================================================
+// COMPONENTE PRINCIPAL DO ERP - DL AUTO PEÇAS
+// ============================================================================
+export default function App() {
+  // Navegação principal (Mobile-First Bottom Bar + Desktop Sidebar)
+  const [activeTab, setActiveTab] = useState('bipagem');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isFirebaseConnected, setIsFirebaseConnected] = useState(false);
+
+  // Estados persistidos em localStorage + sincronizados em tempo real via Firebase
+  const [skus, setSkus] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.SKUS);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [orders, setOrders] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.ORDERS);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [occurrences, setOccurrences] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.OCCURRENCES);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [alerts, setAlerts] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.ALERTS);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Helper seguro para gravar no Firebase Realtime Database + localStorage
+  const syncCollectionToCloud = (fbPath, storageKey, nextArray) => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(nextArray));
+    } catch {}
+    if (firebaseDb) {
+      set(ref(firebaseDb, fbPath), nextArray).catch(err => {
+        console.error(`Erro ao sincronizar ${fbPath}:`, err);
+      });
+    }
+  };
+
+  // Listeners em Tempo Real do Firebase (PC <-> Smartphone instantâneo)
+  useEffect(() => {
+    if (!firebaseDb) return;
+
+    const connectedRef = ref(firebaseDb, '.info/connected');
+    const unsubConn = onValue(connectedRef, snap => {
+      setIsFirebaseConnected(Boolean(snap.val()));
+    });
+
+    const unsubSkus = onValue(ref(firebaseDb, FB_PATHS.SKUS), snap => {
+      const val = snap.val();
+      const list = Array.isArray(val) ? val : val ? Object.values(val) : [];
+      setSkus(list);
+      try {
+        localStorage.setItem(STORAGE_KEYS.SKUS, JSON.stringify(list));
+      } catch {}
+    });
+
+    const unsubOrders = onValue(ref(firebaseDb, FB_PATHS.ORDERS), snap => {
+      const val = snap.val();
+      const list = Array.isArray(val) ? val : val ? Object.values(val) : [];
+      setOrders(list);
+      try {
+        localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(list));
+      } catch {}
+    });
+
+    const unsubOcc = onValue(ref(firebaseDb, FB_PATHS.OCCURRENCES), snap => {
+      const val = snap.val();
+      const list = Array.isArray(val) ? val : val ? Object.values(val) : [];
+      setOccurrences(list);
+      try {
+        localStorage.setItem(STORAGE_KEYS.OCCURRENCES, JSON.stringify(list));
+      } catch {}
+    });
+
+    const unsubAlerts = onValue(ref(firebaseDb, FB_PATHS.ALERTS), snap => {
+      const val = snap.val();
+      const list = Array.isArray(val) ? val : val ? Object.values(val) : [];
+      setAlerts(list);
+      try {
+        localStorage.setItem(STORAGE_KEYS.ALERTS, JSON.stringify(list));
+      } catch {}
+    });
+
+    return () => {
+      unsubConn();
+      unsubSkus();
+      unsubOrders();
+      unsubOcc();
+      unsubAlerts();
+    };
+  }, []);
+
+  // Pop-ups Toast em Tempo Real (PC + Smartphone)
+  const [activeToasts, setActiveToasts] = useState([]);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+
+  const pushSystemAlert = ({ title, message, type = 'INFO' }) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const timestamp = new Date().toLocaleString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    });
+
+    const newAlert = {
+      id,
+      title,
+      message,
+      type,
+      timestamp,
+      read: false
+    };
+
+    const nextAlerts = [newAlert, ...alerts];
+    setAlerts(nextAlerts);
+    syncCollectionToCloud(FB_PATHS.ALERTS, STORAGE_KEYS.ALERTS, nextAlerts);
+    setActiveToasts(prev => [...prev, newAlert]);
+
+    setTimeout(() => {
+      setActiveToasts(prev => prev.filter(t => t.id !== id));
+    }, 6000);
+  };
+
+  const unreadAlertsCount = alerts.filter(a => !a.read).length;
+
+  const markAllAlertsRead = () => {
+    const nextAlerts = alerts.map(a => ({ ...a, read: true }));
+    setAlerts(nextAlerts);
+    syncCollectionToCloud(FB_PATHS.ALERTS, STORAGE_KEYS.ALERTS, nextAlerts);
+  };
+
+  const handleClearAllSystemData = () => {
+    setSkus([]);
+    setOrders([]);
+    setOccurrences([]);
+    setAlerts([]);
+    syncCollectionToCloud(FB_PATHS.SKUS, STORAGE_KEYS.SKUS, []);
+    syncCollectionToCloud(FB_PATHS.ORDERS, STORAGE_KEYS.ORDERS, []);
+    syncCollectionToCloud(FB_PATHS.OCCURRENCES, STORAGE_KEYS.OCCURRENCES, []);
+    syncCollectionToCloud(FB_PATHS.ALERTS, STORAGE_KEYS.ALERTS, []);
+    setSelectedOrderId('');
+    setConfirmResetOpen(false);
+  };
+
+  // ==========================================================================
+  // MÓDULO 1: CADASTRO RIGOROSO DE PESO E DIMENSÕES (PEÇAS AUTOMOTIVAS)
+  // ==========================================================================
+  const [skuForm, setSkuForm] = useState({
+    codigo: '',
+    ean: '',
+    descricao: '',
+    pesoUnidade: 'kg',
+    pesoValor: '',
+    comprimento: '',
+    largura: '',
+    altura: '',
+    embalagem: 'Caixa Papelão',
+    fragilOuFluido: false
+  });
+  const [skuErrors, setSkuErrors] = useState([]);
+  const [skuSearch, setSkuSearch] = useState('');
+
+  const compNum = parseFloat(skuForm.comprimento) || 0;
+  const largNum = parseFloat(skuForm.largura) || 0;
+  const altNum = parseFloat(skuForm.altura) || 0;
+  const rawWeightNum = parseFloat(skuForm.pesoValor) || 0;
+  const pesoBrutoKg = skuForm.pesoUnidade === 'g' ? rawWeightNum / 1000 : rawWeightNum;
+  const pesoCubadoKg = (compNum * largNum * altNum) / 6000;
+  const pesoTaxavelKg = Math.max(pesoBrutoKg, pesoCubadoKg);
+  const somaArestasCm = compNum + largNum + altNum;
+
+  const handleSaveSku = (e) => {
+    e.preventDefault();
+    const errors = [];
+
+    const cleanCode = skuForm.codigo.trim().toUpperCase();
+    const cleanDesc = skuForm.descricao.trim();
+    const cleanEan = skuForm.ean.trim();
+
+    if (!cleanCode) errors.push('Código/SKU da peça é obrigatório.');
+    if (skus.some(s => s.codigo === cleanCode)) {
+      errors.push(`O código "${cleanCode}" já está cadastrado no catálogo.`);
+    }
+    if (!cleanDesc || cleanDesc.length < 3) {
+      errors.push('Descrição da peça deve ter ao menos 3 caracteres.');
+    }
+    if (pesoBrutoKg <= 0 || pesoBrutoKg > 1000) {
+      errors.push('Peso bruto deve ser maior que 0 kg e até 1.000 kg.');
+    }
+    if (compNum < 1 || largNum < 1 || altNum < 1) {
+      errors.push('Comprimento, largura e altura devem ser maiores ou iguais a 1 cm.');
+    }
+    if (somaArestasCm > 350) {
+      errors.push(`Soma das dimensões (${somaArestasCm.toFixed(1)} cm) excede o limite de 350 cm.`);
+    }
+
+    if (errors.length > 0) {
+      setSkuErrors(errors);
+      return;
+    }
+
+    setSkuErrors([]);
+    const newSku = {
+      id: `SKU-${Date.now()}`,
+      codigo: cleanCode,
+      ean: cleanEan || 'SEM-GTIN',
+      descricao: cleanDesc,
+      pesoBrutoKg: Number(pesoBrutoKg.toFixed(3)),
+      comprimento: Number(compNum.toFixed(1)),
+      largura: Number(largNum.toFixed(1)),
+      altura: Number(altNum.toFixed(1)),
+      pesoCubadoKg: Number(pesoCubadoKg.toFixed(3)),
+      pesoTaxavelKg: Number(pesoTaxavelKg.toFixed(3)),
+      embalagem: skuForm.embalagem,
+      fragilOuFluido: skuForm.fragilOuFluido,
+      cadastradoEm: new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+    };
+
+    const nextSkus = [newSku, ...skus];
+    setSkus(nextSkus);
+    syncCollectionToCloud(FB_PATHS.SKUS, STORAGE_KEYS.SKUS, nextSkus);
+    setSkuForm({
+      codigo: '',
+      ean: '',
+      descricao: '',
+      pesoUnidade: 'kg',
+      pesoValor: '',
+      comprimento: '',
+      largura: '',
+      altura: '',
+      embalagem: 'Caixa Papelão',
+      fragilOuFluido: false
+    });
+
+    pushSystemAlert({
+      title: 'Peça Auditada e Cadastrada',
+      message: `${newSku.codigo} — ${newSku.descricao} (${newSku.pesoTaxavelKg.toFixed(2)} kg taxável).`,
+      type: 'SUCCESS'
+    });
+  };
+
+  // ==========================================================================
+  // MÓDULO 2: CRIAÇÃO DE PEDIDO & CHECKLIST DE BIPAGEM QR CODE NO CELULAR
+  // ==========================================================================
+  const [showNewOrderModal, setShowNewOrderModal] = useState(false);
+  const [orderForm, setOrderForm] = useState({
+    numeroPedido: '',
+    notaFiscal: '',
+    destinatario: '',
+    destinoCidadeUf: '',
+    transportadora: '',
+    motoristaPlaca: '',
+    conferente: ''
+  });
+  const [orderDraftItems, setOrderDraftItems] = useState([]);
+  const [draftSelectedSkuCode, setDraftSelectedSkuCode] = useState('');
+  const [draftQty, setDraftQty] = useState(1);
+  const [orderFormError, setOrderFormError] = useState('');
+
+  const [selectedOrderId, setSelectedOrderId] = useState('');
+  const [qrInput, setQrInput] = useState('');
+  const [scanFeedback, setScanFeedback] = useState(null);
+  const [lastDecodedPayload, setLastDecodedPayload] = useState(null);
+  const [cameraFlashOn, setCameraFlashOn] = useState(false);
+  const [lacreConferido, setLacreConferido] = useState(false);
+  const [motoristaAssinaturaInput, setMotoristaAssinaturaInput] = useState('');
+  const [receiptModalOrder, setReceiptModalOrder] = useState(null);
+
+  // Mantém um pedido selecionado automaticamente se houver pedidos
+  useEffect(() => {
+    if (orders.length > 0 && !orders.some(o => o.id === selectedOrderId)) {
+      setSelectedOrderId(orders[0].id);
+    }
+  }, [orders, selectedOrderId]);
+
+  const selectedOrder = orders.find(o => o.id === selectedOrderId) || null;
+
+  const handleAddDraftItem = () => {
+    const sku = skus.find(s => s.codigo === draftSelectedSkuCode);
+    if (!sku) return;
+    const qty = Math.max(1, parseInt(draftQty, 10) || 1);
+
+    setOrderDraftItems(prev => {
+      const existingIdx = prev.findIndex(i => i.codigo === sku.codigo);
+      if (existingIdx > -1) {
+        const updated = [...prev];
+        updated[existingIdx] = {
+          ...updated[existingIdx],
+          qtdEsperada: updated[existingIdx].qtdEsperada + qty
+        };
+        return updated;
+      }
+      return [
+        ...prev,
+        {
+          codigo: sku.codigo,
+          ean: sku.ean,
+          descricao: sku.descricao,
+          pesoBrutoKg: sku.pesoBrutoKg,
+          pesoCubadoKg: sku.pesoCubadoKg,
+          pesoTaxavelKg: sku.pesoTaxavelKg,
+          dimensoes: `${sku.comprimento}x${sku.largura}x${sku.altura}`,
+          embalagem: sku.embalagem,
+          fragilOuFluido: sku.fragilOuFluido,
+          qtdEsperada: qty,
+          qtdBipada: 0
+        }
+      ];
+    });
+    setDraftQty(1);
+  };
+
+  const handleCreateOrder = (e) => {
+    e.preventDefault();
+    if (!orderForm.numeroPedido.trim()) {
+      setOrderFormError('Informe o número do pedido ou romaneio.');
+      return;
+    }
+    if (!orderForm.notaFiscal.trim()) {
+      setOrderFormError('Informe o número da NF-e.');
+      return;
+    }
+    if (!orderForm.destinatario.trim() || !orderForm.destinoCidadeUf.trim()) {
+      setOrderFormError('Informe o destinatário e a cidade/UF de destino.');
+      return;
+    }
+    if (!orderForm.transportadora.trim()) {
+      setOrderFormError('Informe a transportadora responsável pela coleta.');
+      return;
+    }
+    if (!orderForm.conferente.trim()) {
+      setOrderFormError('Informe o nome do conferente responsável.');
+      return;
+    }
+    if (orderDraftItems.length === 0) {
+      setOrderFormError('Adicione pelo menos 1 peça cadastrada ao pedido.');
+      return;
+    }
+
+    const newOrder = {
+      id: `ORD-${Date.now()}`,
+      numeroPedido: orderForm.numeroPedido.trim().toUpperCase(),
+      notaFiscal: orderForm.notaFiscal.trim().toUpperCase(),
+      destinatario: orderForm.destinatario.trim(),
+      destinoCidadeUf: orderForm.destinoCidadeUf.trim(),
+      transportadora: orderForm.transportadora.trim(),
+      motoristaPlaca: orderForm.motoristaPlaca.trim() || 'A definir na doca',
+      conferente: orderForm.conferente.trim(),
+      status: 'AGUARDANDO_BIPAGEM',
+      criadoEm: new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }),
+      dataHoraSaida: null,
+      hashAuditoria: null,
+      protocoloSaida: null,
+      motoristaRecebedor: '',
+      itens: orderDraftItems,
+      historico: [
+        {
+          data: new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }),
+          status: 'AGUARDANDO_BIPAGEM',
+          descricao: `Pedido criado na ${COMPANY_INFO.nome}. Aguardando conferência por QR Code.`
+        }
+      ]
+    };
+
+    const nextOrders = [newOrder, ...orders];
+    setOrders(nextOrders);
+    syncCollectionToCloud(FB_PATHS.ORDERS, STORAGE_KEYS.ORDERS, nextOrders);
+    setSelectedOrderId(newOrder.id);
+    setShowNewOrderModal(false);
+    setOrderFormError('');
+    setOrderDraftItems([]);
+    setOrderForm({
+      numeroPedido: '',
+      notaFiscal: '',
+      destinatario: '',
+      destinoCidadeUf: '',
+      transportadora: '',
+      motoristaPlaca: '',
+      conferente: ''
+    });
+
+    pushSystemAlert({
+      title: 'Novo Pedido na Fila de Bipagem',
+      message: `Pedido ${newOrder.numeroPedido} (${newOrder.notaFiscal}) pronto para leitura QR Code.`,
+      type: 'INFO'
+    });
+  };
+
+  // Gera payload JSON único para o QR Code de cada peça dentro do pedido
+  const buildPieceQrPayload = (order, item) => {
+    return JSON.stringify({
+      emissor: COMPANY_INFO.nome,
+      cnpj: COMPANY_INFO.cnpj,
+      pedido: order.numeroPedido,
+      nfe: order.notaFiscal,
+      sku: item.codigo,
+      peso_g: Math.round(item.pesoBrutoKg * 1000),
+      dim_cm: item.dimensoes
+    });
+  };
+
+  const handleScanQrCode = (rawInput) => {
+    const cleanInput = (rawInput !== undefined ? rawInput : qrInput).trim();
+    if (!cleanInput || !selectedOrder) return;
+
+    if (selectedOrder.status !== 'AGUARDANDO_BIPAGEM') {
+      setScanFeedback({
+        type: 'err',
+        text: 'PEDIDO JÁ CONFERIDO: Este volume já foi liberado e possui etiqueta de saída emitida.'
+      });
+      setQrInput('');
+      return;
+    }
+
+    let parsed = null;
+    let targetCode = cleanInput;
+
+    if (cleanInput.startsWith('{')) {
+      try {
+        parsed = JSON.parse(cleanInput);
+        targetCode = (parsed.sku || parsed.codigo || '').toString().trim();
+      } catch {
+        setScanFeedback({
+          type: 'err',
+          text: 'QR CODE INVÁLIDO: Estrutura de dados ilegível pelo leitor óptico.'
+        });
+        setQrInput('');
+        return;
+      }
+    }
+
+    if (parsed && parsed.pedido && parsed.pedido !== selectedOrder.numeroPedido) {
+      setLastDecodedPayload(parsed);
+      setScanFeedback({
+        type: 'err',
+        text: `BLOQUEIO DE TROCA DE VOLUME: QR Code pertence ao pedido ${parsed.pedido} (Atual: ${selectedOrder.numeroPedido}).`
+      });
+      setQrInput('');
+      return;
+    }
+
+    const itemIdx = selectedOrder.itens.findIndex(
+      it =>
+        it.codigo.toLowerCase() === targetCode.toLowerCase() ||
+        (it.ean !== 'SEM-GTIN' && it.ean === targetCode)
+    );
+
+    if (itemIdx === -1) {
+      setLastDecodedPayload(parsed || { leitura: cleanInput, status: 'NAO_PERTENCE_AO_PEDIDO' });
+      setScanFeedback({
+        type: 'err',
+        text: `PEÇA DIVERGENTE (${targetCode}): Este QR Code não faz parte da NF-e ${selectedOrder.notaFiscal}!`
+      });
+      setQrInput('');
+      return;
+    }
+
+    const targetItem = selectedOrder.itens[itemIdx];
+
+    if (targetItem.qtdBipada >= targetItem.qtdEsperada) {
+      setScanFeedback({
+        type: 'err',
+        text: `LEITURA DUPLICADA: Todas as ${targetItem.qtdEsperada} unidade(s) de ${targetItem.codigo} já foram bipadas!`
+      });
+      setQrInput('');
+      return;
+    }
+
+    const updatedOrders = orders.map(ord => {
+      if (ord.id !== selectedOrder.id) return ord;
+      const updatedItems = ord.itens.map((it, idx) =>
+        idx === itemIdx ? { ...it, qtdBipada: it.qtdBipada + 1 } : it
+      );
+      return { ...ord, itens: updatedItems };
+    });
+
+    const decoded = parsed || JSON.parse(buildPieceQrPayload(selectedOrder, targetItem));
+    setLastDecodedPayload(decoded);
+    setOrders(updatedOrders);
+    syncCollectionToCloud(FB_PATHS.ORDERS, STORAGE_KEYS.ORDERS, updatedOrders);
+    setScanFeedback({
+      type: 'ok',
+      text: `QR VALIDADO: ${targetItem.codigo} — ${targetItem.descricao} (${targetItem.qtdBipada + 1}/${targetItem.qtdEsperada})`
+    });
+    setQrInput('');
+  };
+
+  const totalEsperado = selectedOrder?.itens.reduce((acc, i) => acc + i.qtdEsperada, 0) || 0;
+  const totalBipado = selectedOrder?.itens.reduce((acc, i) => acc + i.qtdBipada, 0) || 0;
+  const percentualConferencia = totalEsperado > 0 ? Math.round((totalBipado / totalEsperado) * 100) : 0;
+  const isAllScanned = totalEsperado > 0 && totalBipado === totalEsperado;
+
+  const handleEmitirComprovanteSaida = () => {
+    if (!selectedOrder || !isAllScanned || !lacreConferido) return;
+
+    const nowStr = new Date().toLocaleString('pt-BR');
+    const protocolo = `DL-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
+    const auditSeed = `${COMPANY_INFO.nome}|${COMPANY_INFO.cnpj}|${selectedOrder.numeroPedido}|${selectedOrder.notaFiscal}|${nowStr}|${totalBipado}`;
+    const hash = generateAuditHash(auditSeed);
+
+    let completedOrder = null;
+    const nextOrders = orders.map(ord => {
+      if (ord.id !== selectedOrder.id) return ord;
+      completedOrder = {
+        ...ord,
+        status: 'ETIQUETA_EMITIDA',
+        dataHoraSaida: nowStr,
+        protocoloSaida: protocolo,
+        hashAuditoria: hash,
+        motoristaRecebedor: motoristaAssinaturaInput.trim() || ord.motoristaPlaca,
+        historico: [
+          {
+            data: nowStr,
+            status: 'ETIQUETA_EMITIDA',
+            descricao: `Conferência QR 100% concluída por ${ord.conferente}. Comprovante ${protocolo} emitido.`
+          },
+          ...ord.historico
+        ]
+      };
+      return completedOrder;
+    });
+    setOrders(nextOrders);
+    syncCollectionToCloud(FB_PATHS.ORDERS, STORAGE_KEYS.ORDERS, nextOrders);
+
+    setLacreConferido(false);
+    setMotoristaAssinaturaInput('');
+    if (completedOrder) {
+      setReceiptModalOrder(completedOrder);
+    }
+
+    pushSystemAlert({
+      title: 'Comprovante & Etiqueta QR Emitidos!',
+      message: `Pedido ${selectedOrder.numeroPedido} auditado 100%. Protocolo ${protocolo} pronto para coleta (${selectedOrder.transportadora}).`,
+      type: 'SUCCESS'
+    });
+  };
+
+  // ==========================================================================
+  // MÓDULO 3: RASTREIO & PAINEL DE OCORRÊNCIAS
+  // ==========================================================================
+  const [showOccurrenceModal, setShowOccurrenceModal] = useState(false);
+  const [occForm, setOccForm] = useState({
+    orderId: '',
+    tipo: 'Avaria na peça / embalagem',
+    gravidade: 'ALTA',
+    descricao: ''
+  });
+
+  const handleAdvanceOrderStatus = (orderId, nextStatus, statusLabel) => {
+    const nowStr = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    let targetOrder = null;
+
+    const nextOrders = orders.map(ord => {
+      if (ord.id !== orderId) return ord;
+      targetOrder = {
+        ...ord,
+        status: nextStatus,
+        historico: [
+          {
+            data: nowStr,
+            status: nextStatus,
+            descricao: `Status atualizado para "${statusLabel}" por ${COMPANY_INFO.nome}.`
+          },
+          ...ord.historico
+        ]
+      };
+      return targetOrder;
+    });
+    setOrders(nextOrders);
+    syncCollectionToCloud(FB_PATHS.ORDERS, STORAGE_KEYS.ORDERS, nextOrders);
+
+    if (targetOrder) {
+      pushSystemAlert({
+        title: `Rastreio Atualizado: ${targetOrder.numeroPedido}`,
+        message: `Pedido ${targetOrder.numeroPedido} (${targetOrder.transportadora}) agora está: ${statusLabel}.`,
+        type: nextStatus === 'ENTREGUE' ? 'SUCCESS' : 'INFO'
+      });
+    }
+  };
+
+  const handleCreateOccurrence = (e) => {
+    e.preventDefault();
+    const linkedOrder = orders.find(o => o.id === occForm.orderId);
+    if (!linkedOrder || !occForm.descricao.trim()) return;
+
+    const nowStr = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    const newOcc = {
+      id: `OCO-${Math.floor(1000 + Math.random() * 9000)}`,
+      orderId: linkedOrder.id,
+      numeroPedido: linkedOrder.numeroPedido,
+      notaFiscal: linkedOrder.notaFiscal,
+      transportadora: linkedOrder.transportadora,
+      tipo: occForm.tipo,
+      gravidade: occForm.gravidade,
+      status: 'ABERTA',
+      abertura: nowStr,
+      descricao: occForm.descricao.trim()
+    };
+
+    const nextOccurrences = [newOcc, ...occurrences];
+    const nextOrders = orders.map(ord =>
+      ord.id === linkedOrder.id
+        ? {
+            ...ord,
+            status: 'OCORRENCIA',
+            historico: [
+              {
+                data: nowStr,
+                status: 'OCORRENCIA',
+                descricao: `Ocorrência ${newOcc.id} aberta: ${newOcc.tipo} (${newOcc.gravidade}).`
+              },
+              ...ord.historico
+            ]
+          }
+        : ord
+    );
+    setOccurrences(nextOccurrences);
+    setOrders(nextOrders);
+    syncCollectionToCloud(FB_PATHS.OCCURRENCES, STORAGE_KEYS.OCCURRENCES, nextOccurrences);
+    syncCollectionToCloud(FB_PATHS.ORDERS, STORAGE_KEYS.ORDERS, nextOrders);
+
+    setShowOccurrenceModal(false);
+    setOccForm({
+      orderId: '',
+      tipo: 'Avaria na peça / embalagem',
+      gravidade: 'ALTA',
+      descricao: ''
+    });
+
+    pushSystemAlert({
+      title: `Ocorrência ${newOcc.id} Registrada (${newOcc.gravidade})`,
+      message: `${newOcc.tipo} no pedido ${newOcc.numeroPedido} (${newOcc.transportadora}).`,
+      type: 'CRITICA'
+    });
+  };
+
+  const handleResolveOccurrence = (occId) => {
+    const nextOccurrences = occurrences.map(o =>
+      o.id === occId ? { ...o, status: 'RESOLVIDA' } : o
+    );
+    setOccurrences(nextOccurrences);
+    syncCollectionToCloud(FB_PATHS.OCCURRENCES, STORAGE_KEYS.OCCURRENCES, nextOccurrences);
+    pushSystemAlert({
+      title: `Ocorrência ${occId} Encerrada`,
+      message: 'Tratativa concluída e registrada no histórico de auditoria.',
+      type: 'SUCCESS'
+    });
+  };
+
+  // ==========================================================================
+  // ITENS DE NAVEGAÇÃO (MOBILE BOTTOM BAR & DESKTOP SIDEBAR)
+  // ==========================================================================
+  const navItems = [
+    {
+      id: 'bipagem',
+      shortLabel: 'Expedição QR',
+      label: 'Checklist Bipagem QR',
+      icon: QrCode,
+      badge: orders.filter(o => o.status === 'AGUARDANDO_BIPAGEM').length
+    },
+    {
+      id: 'cubagem',
+      shortLabel: 'Peças / Peso',
+      label: 'Cadastro Peso & Cubagem',
+      icon: Ruler,
+      badge: skus.length
+    },
+    {
+      id: 'rastreio',
+      shortLabel: 'Rastreio',
+      label: 'Rastreio & Ocorrências',
+      icon: Truck,
+      badge: occurrences.filter(o => o.status !== 'RESOLVIDA').length
+    },
+    {
+      id: 'alertas',
+      shortLabel: 'Alertas',
+      label: 'Central de Notificações',
+      icon: Bell,
+      badge: unreadAlertsCount
+    }
+  ];
+
+  const getStatusBadge = (status) => {
+    switch (status) {
+      case 'AGUARDANDO_BIPAGEM':
+        return { label: 'Aguardando Bipagem QR', cls: 'bg-amber-100 text-amber-800 border-amber-300' };
+      case 'ETIQUETA_EMITIDA':
+        return { label: 'Conferido • Etiqueta Emitida', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' };
+      case 'COLETADO':
+        return { label: 'Coletado pela Transportadora', cls: 'bg-blue-100 text-blue-800 border-blue-300' };
+      case 'EM_TRANSITO':
+        return { label: 'Em Trânsito', cls: 'bg-indigo-100 text-indigo-800 border-indigo-300' };
+      case 'ENTREGUE':
+        return { label: 'Entregue ao Destinatário', cls: 'bg-teal-100 text-teal-800 border-teal-300' };
+      case 'OCORRENCIA':
+        return { label: 'Ocorrência Aberta', cls: 'bg-rose-100 text-rose-800 border-rose-300' };
+      default:
+        return { label: status, cls: 'bg-slate-100 text-slate-700 border-slate-300' };
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-100 text-slate-800 flex flex-col md:flex-row font-sans antialiased pb-24 md:pb-0">
+      {/* ==================================================================== */}
+      {/* SIDEBAR DESKTOP + DRAWER MOBILE                                      */}
+      {/* ==================================================================== */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-72 bg-slate-900 text-slate-200 flex flex-col transition-transform duration-300 ease-in-out md:static md:translate-x-0 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        {/* Identidade Fixa da Empresa na Sidebar */}
+        <div className="px-5 py-4 border-b border-slate-800 bg-slate-950">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-600/30 shrink-0">
+                <Box className="w-5 h-5 text-white" />
+              </div>
+              <div className="min-w-0">
+                <span className="font-black text-white tracking-tight text-sm block truncate">
+                  {COMPANY_INFO.nome}
+                </span>
+                <span className="text-[11px] font-mono text-blue-300 block">
+                  {COMPANY_INFO.cnpjCompleto}
+                </span>
+              </div>
+            </div>
+            <button
+              onClick={() => setSidebarOpen(false)}
+              className="md:hidden text-slate-400 hover:text-white p-1.5"
+              aria-label="Fechar menu"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Selo de Unidade Operacional */}
+        <div className="px-4 py-3 mx-3 mt-4 rounded-xl bg-slate-800/80 border border-slate-700/80">
+          <div className="flex items-center gap-2 text-[11px] text-emerald-400 font-bold mb-0.5">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>HUB LOGÍSTICO & EXPEDIÇÃO</span>
+          </div>
+          <p className="text-xs font-bold text-white">{COMPANY_INFO.nome}</p>
+          <p className="text-[11px] font-mono text-slate-300 mt-0.5">{COMPANY_INFO.cnpjCompleto}</p>
+        </div>
+
+        {/* Menu de Navegação */}
+        <nav className="flex-1 px-3 py-5 space-y-1.5 overflow-y-auto">
+          <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+            Módulos Operacionais
+          </p>
+          {navItems.map(item => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setSidebarOpen(false);
+                }}
+                className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold transition-all ${
+                  isActive
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-950/50'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                  <span>{item.label}</span>
+                </div>
+                {item.badge > 0 && (
+                  <span
+                    className={`px-2 py-0.5 text-xs font-extrabold rounded-full ${
+                      isActive ? 'bg-white text-blue-700' : 'bg-slate-800 text-blue-300 border border-slate-700'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Rodapé da Sidebar com Opção Discreta de Reset */}
+        <div className="p-4 border-t border-slate-800 bg-slate-950/60 space-y-2.5">
+          <div className="text-[11px] text-slate-400 leading-tight">
+            <strong className="text-slate-200 block">{COMPANY_INFO.nome}</strong>
+            <span className="font-mono">{COMPANY_INFO.cnpjCompleto}</span>
+          </div>
+          {(skus.length > 0 || orders.length > 0 || occurrences.length > 0 || alerts.length > 0) && (
+            <button
+              onClick={() => setConfirmResetOpen(true)}
+              className="w-full py-2 px-3 rounded-lg bg-slate-800/80 hover:bg-rose-950/70 text-slate-400 hover:text-rose-300 border border-slate-700/70 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Limpar Base Local
+            </button>
+          )}
+        </div>
+      </aside>
+
+      {/* ==================================================================== */}
+      {/* ÁREA DE TRABALHO PRINCIPAL (RESPONSIVA MOBILE + DESKTOP)             */}
+      {/* ==================================================================== */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Topbar Fixa com Identidade Permanente DL AUTO PEÇAS */}
+        <header className="bg-white border-b border-slate-200 px-4 md:px-8 py-3 sticky top-0 z-30 shadow-2xs">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                onClick={() => setSidebarOpen(true)}
+                className="md:hidden p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                aria-label="Abrir menu"
+              >
+                <Sliders className="w-5 h-5" />
+              </button>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
+                    {COMPANY_INFO.nome}
+                  </span>
+                  <span className="text-[11px] font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
+                    {COMPANY_INFO.cnpjCompleto}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 hidden sm:block">
+                  Hub de Frete, Conferência QR Code, Comprovante de Saída & Rastreio
+                </p>
+              </div>
+            </div>
+
+            {/* Atalhos Rápidos no Topo + Status Firebase Realtime */}
+            <div className="flex items-center gap-2 shrink-0">
+              <div
+                title={`Banco de Dados: ${firebaseConfig.projectId}`}
+                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 ${
+                  isFirebaseConnected
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                }`}
+              >
+                {isFirebaseConnected ? (
+                  <>
+                    <Wifi className="w-3.5 h-3.5 text-emerald-600" />
+                    <span className="hidden sm:inline">Nuvem Online</span>
+                  </>
+                ) : (
+                  <>
+                    <WifiOff className="w-3.5 h-3.5 text-amber-600" />
+                    <span className="hidden sm:inline">Sincronizando...</span>
+                  </>
+                )}
+              </div>
+
+              <button
+                onClick={() => {
+                  setActiveTab('alertas');
+                  markAllAlertsRead();
+                }}
+                className="relative p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                aria-label="Notificações"
+              >
+                <Bell className="w-5 h-5" />
+                {unreadAlertsCount > 0 && (
+                  <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center">
+                    {unreadAlertsCount}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Conteúdo Principal */}
+        <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto space-y-6">
+          {/* ================================================================ */}
+          {/* ABA 1: CHECKLIST DE BIPAGEM QR CODE & ETIQUETA DE SAÍDA          */}
+          {/* ================================================================ */}
+          {activeTab === 'bipagem' && (
+            <div className="space-y-5">
+              {/* Barra de Ação Superior */}
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-base md:text-lg font-extrabold text-slate-900">
+                    Expedição & Conferência por QR Code
+                  </h1>
+                  <p className="text-xs text-slate-500">
+                    Bipe 100% das peças no celular para liberar o comprovante oficial de saída
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    if (skus.length === 0) {
+                      setActiveTab('cubagem');
+                      pushSystemAlert({
+                        title: 'Cadastre uma Peça Primeiro',
+                        message: 'Para criar um pedido de expedição, cadastre ao menos 1 peça com peso e dimensões.',
+                        type: 'INFO'
+                      });
+                    } else {
+                      setDraftSelectedSkuCode(skus[0].codigo);
+                      setShowNewOrderModal(true);
                     }
-                }
-            }
-        }
-    </script>
+                  }}
+                  className="w-full sm:w-auto px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-xs md:text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  Criar Novo Pedido de Expedição
+                </button>
+              </div>
 
-    <style>
-        .receipt-edge-top {
-            background-image: radial-gradient(circle at 10px -5px, transparent 12px, #ffffff 13px);
-            background-size: 20px 20px;
-            background-repeat: repeat-x;
-        }
+              {/* Estado Vazio Limpo (Quando não há pedidos criados ainda) */}
+              {orders.length === 0 ? (
+                <div className="bg-white rounded-3xl border-2 border-dashed border-slate-300 p-8 md:p-14 text-center max-w-2xl mx-auto space-y-4">
+                  <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto">
+                    <QrCode className="w-8 h-8" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h2 className="text-lg font-extrabold text-slate-900">
+                      Nenhum pedido na fila de expedição
+                    </h2>
+                    <p className="text-xs md:text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
+                      O ambiente da <strong>{COMPANY_INFO.nome}</strong> está limpo e pronto para operação real.{' '}
+                      {skus.length === 0
+                        ? 'Comece cadastrando suas peças com peso e dimensões rigorosos.'
+                        : 'Você já possui peças cadastradas. Crie seu primeiro pedido para iniciar a bipagem por QR Code.'}
+                    </p>
+                  </div>
+                  <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+                    {skus.length === 0 ? (
+                      <button
+                        onClick={() => setActiveTab('cubagem')}
+                        className="w-full sm:w-auto px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs md:text-sm font-bold flex items-center justify-center gap-2"
+                      >
+                        <PackagePlus className="w-4 h-4" />
+                        1. Cadastrar Primeira Peça (Peso & Dimensões)
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => {
+                          setDraftSelectedSkuCode(skus[0].codigo);
+                          setShowNewOrderModal(true);
+                        }}
+                        className="w-full sm:w-auto px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs md:text-sm font-bold flex items-center justify-center gap-2"
+                      >
+                        <Plus className="w-4 h-4" />
+                        Criar Primeiro Pedido de Expedição
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {/* Seletor Horizontal de Pedidos (Fácil toque no mobile) */}
+                  <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                    {orders.map(ord => {
+                      const isSel = ord.id === selectedOrder?.id;
+                      const isDone = ord.status !== 'AGUARDANDO_BIPAGEM';
+                      return (
+                        <button
+                          key={ord.id}
+                          onClick={() => {
+                            setSelectedOrderId(ord.id);
+                            setScanFeedback(null);
+                            setLastDecodedPayload(null);
+                          }}
+                          className={`px-4 py-3 rounded-xl text-xs font-bold flex items-center gap-2 border shrink-0 transition ${
+                            isSel
+                              ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                          }`}
+                        >
+                          <QrCode className="w-4 h-4" />
+                          <span>{ord.numeroPedido}</span>
+                          <span
+                            className={`px-2 py-0.5 text-[10px] rounded-full font-extrabold ${
+                              isDone
+                                ? 'bg-emerald-500 text-white'
+                                : 'bg-amber-400 text-slate-950'
+                            }`}
+                          >
+                            {isDone ? 'EXPEDIDO' : 'BIPAR'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-        .receipt-edge-bottom {
-            background-image: radial-gradient(circle at 10px 25px, transparent 12px, #ffffff 13px);
-            background-size: 20px 20px;
-            background-repeat: repeat-x;
-        }
+                  {/* Layout Adaptativo: Coluna Única no Mobile / Lado a Lado no Desktop */}
+                  {selectedOrder && (
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                      {/* COLETOR ÓPTICO QR CODE (INTEGRADO DIRETO NA TELA MOBILE) */}
+                      <div className="lg:col-span-5 bg-slate-950 text-white rounded-3xl overflow-hidden shadow-xl border border-slate-800">
+                        {/* Cabeçalho do Leitor */}
+                        <div className="px-4 py-3.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+                          <div>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 block">
+                              Leitor Óptico QR Code • {COMPANY_INFO.nome}
+                            </span>
+                            <h2 className="text-sm font-extrabold">
+                              Pedido {selectedOrder.numeroPedido} ({selectedOrder.notaFiscal})
+                            </h2>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => setCameraFlashOn(prev => !prev)}
+                              className={`p-2.5 rounded-xl border transition ${
+                                cameraFlashOn
+                                  ? 'bg-amber-400 text-slate-950 border-amber-300'
+                                  : 'bg-slate-800 text-slate-300 border-slate-700'
+                              }`}
+                              title="Lanterna / Flash"
+                            >
+                              <Flashlight className="w-4 h-4" />
+                            </button>
+                            <span className="px-3 py-1.5 rounded-xl bg-blue-600 text-xs font-black">
+                              {percentualConferencia}%
+                            </span>
+                          </div>
+                        </div>
 
-        .receipt-shadow {
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
-        }
+                        {/* Visor da Câmera QR Code */}
+                        <div
+                          className={`p-5 flex flex-col items-center justify-center transition-colors ${
+                            cameraFlashOn ? 'bg-slate-800' : 'bg-slate-950'
+                          }`}
+                        >
+                          <div className="w-full flex items-center justify-between text-[11px] text-slate-400 mb-3">
+                            <span className="flex items-center gap-1.5">
+                              <Camera className="w-3.5 h-3.5 text-emerald-400" />
+                              Câmera QR Ativa
+                            </span>
+                            <span className="font-mono text-emerald-400">
+                              {totalBipado}/{totalEsperado} vol(s)
+                            </span>
+                          </div>
 
-        @media print {
-            body {
-                background: white !important;
-                padding: 0 !important;
-                margin: 0 !important;
-            }
-            .no-print {
-                display: none !important;
-            }
-            .print-only-wrapper {
-                width: 100% !important;
-                max-width: 100% !important;
-                margin: 0 !important;
-                padding: 0 !important;
-                box-shadow: none !important;
-            }
-            .receipt-paper {
-                box-shadow: none !important;
-                border: 1px solid #000 !important;
-                max-width: 100% !important;
-                width: 80mm !important;
-                margin: 0 auto !important;
-                padding: 12px !important;
-                color: #000 !important;
-            }
-        }
-    </style>
-</head>
-<body class="bg-slate-100 min-h-screen font-sans text-slate-800 antialiased pb-12">
+                          {/* Mira Quadrada 4 Pontas com QR Code Mestre do Pedido */}
+                          <div className="relative w-44 h-44 flex items-center justify-center">
+                            <span className="absolute top-0 left-0 w-7 h-7 border-t-4 border-l-4 border-emerald-400 rounded-tl-xl" />
+                            <span className="absolute top-0 right-0 w-7 h-7 border-t-4 border-r-4 border-emerald-400 rounded-tr-xl" />
+                            <span className="absolute bottom-0 left-0 w-7 h-7 border-b-4 border-l-4 border-emerald-400 rounded-bl-xl" />
+                            <span className="absolute bottom-0 right-0 w-7 h-7 border-b-4 border-r-4 border-emerald-400 rounded-br-xl" />
 
-    <!-- Toast Notification -->
-    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 ease-in-out bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center space-x-3 pointer-events-none">
-        <i id="toast-icon" class="fas fa-check-circle text-emerald-400 text-lg"></i>
-        <span id="toast-message" class="text-sm font-medium">Operação realizada!</span>
-    </div>
+                            <div className="p-2.5 bg-white rounded-2xl shadow-lg">
+                              <HighDensityQRCode
+                                value={`${COMPANY_INFO.cnpj}|${selectedOrder.numeroPedido}|${selectedOrder.notaFiscal}`}
+                                size={124}
+                              />
+                            </div>
 
-    <!-- Header Principal -->
-    <header class="bg-slate-900 text-white py-4 px-4 sm:px-8 shadow-md no-print mb-6">
-        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div class="flex items-center space-x-3">
-                <div class="w-10 h-10 rounded-xl bg-amber-500 flex items-center justify-center text-slate-900 font-bold text-xl shadow-lg">
-                    <i class="fas fa-car-wrench"></i>
+                            <div className="absolute inset-x-3 top-1/2 h-0.5 bg-emerald-400 shadow-[0_0_12px_#34d399] animate-pulse" />
+                          </div>
+                        </div>
+
+                        {/* Input para Leitor Externo / Colar Payload QR */}
+                        <div className="p-4 bg-slate-900 border-t border-slate-800 space-y-3">
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              placeholder="Bipar código da peça ou colar QR..."
+                              value={qrInput}
+                              onChange={e => setQrInput(e.target.value)}
+                              onKeyDown={e => e.key === 'Enter' && handleScanQrCode()}
+                              className="flex-1 px-3.5 py-3 text-xs font-mono rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:border-blue-500 outline-none"
+                            />
+                            <button
+                              onClick={() => handleScanQrCode()}
+                              className="px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold flex items-center gap-1.5 shrink-0"
+                            >
+                              <ScanLine className="w-4 h-4" />
+                              Bipar
+                            </button>
+                          </div>
+
+                          {scanFeedback && (
+                            <div
+                              className={`p-3 rounded-xl text-xs font-bold flex items-start gap-2 ${
+                                scanFeedback.type === 'ok'
+                                  ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-500/40'
+                                  : 'bg-rose-500/20 text-rose-200 border border-rose-500/40'
+                              }`}
+                            >
+                              {scanFeedback.type === 'ok' ? (
+                                <Volume2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                              ) : (
+                                <AlertOctagon className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                              )}
+                              <span>{scanFeedback.text}</span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Checklist de Peças (Toque direto no QR Code da peça para bipar) */}
+                        <div className="p-4 bg-slate-50 text-slate-900 space-y-3">
+                          <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                            Toque no QR Code da peça para confirmar leitura:
+                          </p>
+
+                          <div className="space-y-2.5">
+                            {selectedOrder.itens.map(item => {
+                              const done = item.qtdBipada === item.qtdEsperada;
+                              const payload = buildPieceQrPayload(selectedOrder, item);
+                              return (
+                                <button
+                                  key={item.codigo}
+                                  onClick={() => handleScanQrCode(payload)}
+                                  disabled={done || selectedOrder.status !== 'AGUARDANDO_BIPAGEM'}
+                                  className={`w-full text-left p-3 rounded-2xl border transition flex items-center justify-between gap-3 ${
+                                    done
+                                      ? 'bg-emerald-50 border-emerald-300'
+                                      : 'bg-white border-slate-200 hover:border-blue-500 active:scale-[0.99] shadow-2xs'
+                                  }`}
+                                >
+                                  <div className="p-1.5 bg-white border border-slate-200 rounded-xl shrink-0">
+                                    <HighDensityQRCode value={payload} size={48} />
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <span className="text-[11px] font-mono font-extrabold text-blue-700 block">
+                                      {item.codigo} • {item.pesoBrutoKg.toFixed(2)} kg
+                                    </span>
+                                    <p className="text-xs font-bold text-slate-900 truncate">
+                                      {item.descricao}
+                                    </p>
+                                    <span className="text-[11px] text-slate-500 block">
+                                      {done
+                                        ? 'Conferido 100% via QR'
+                                        : 'Toque aqui para bipar esta peça'}
+                                    </span>
+                                  </div>
+                                  <span
+                                    className={`px-3 py-2 rounded-xl text-xs font-black shrink-0 ${
+                                      done
+                                        ? 'bg-emerald-600 text-white'
+                                        : 'bg-slate-200 text-slate-800'
+                                    }`}
+                                  >
+                                    {item.qtdBipada}/{item.qtdEsperada}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {/* Validação Final & Emissão de Etiqueta */}
+                          {selectedOrder.status === 'AGUARDANDO_BIPAGEM' ? (
+                            <div className="pt-2 space-y-3 border-t border-slate-200">
+                              <label className="flex items-center gap-2.5 p-3 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={lacreConferido}
+                                  onChange={e => setLacreConferido(e.target.checked)}
+                                  className="w-4 h-4 rounded text-blue-600"
+                                />
+                                <span>
+                                  Confirmo lacre físico, embalagem e integridade das peças
+                                </span>
+                              </label>
+
+                              <div>
+                                <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                                  Nome / Documento do Motorista Coletor (Opcional)
+                                </label>
+                                <input
+                                  type="text"
+                                  placeholder="Ex: João Silva — Placa ABC-1D23"
+                                  value={motoristaAssinaturaInput}
+                                  onChange={e => setMotoristaAssinaturaInput(e.target.value)}
+                                  className="w-full px-3 py-2.5 text-xs rounded-xl border border-slate-300 bg-white"
+                                />
+                              </div>
+
+                              <button
+                                onClick={handleEmitirComprovanteSaida}
+                                disabled={!isAllScanned || !lacreConferido}
+                                className={`w-full py-3.5 px-4 rounded-xl font-extrabold text-xs md:text-sm flex items-center justify-center gap-2 transition ${
+                                  isAllScanned && lacreConferido
+                                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/30'
+                                    : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                                }`}
+                              >
+                                <ShieldCheck className="w-4 h-4" />
+                                {isAllScanned
+                                  ? 'Gerar Comprovante & Etiqueta QR'
+                                  : `Bipe todas as peças (${totalBipado}/${totalEsperado})`}
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => setReceiptModalOrder(selectedOrder)}
+                              className="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs md:text-sm flex items-center justify-center gap-2 shadow-md"
+                            >
+                              <Printer className="w-4 h-4" />
+                              Abrir Comprovante de Saída & Etiqueta QR
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* ESPELHO DE AUDITORIA DO PEDIDO NO ERP */}
+                      <div className="lg:col-span-7 bg-white p-5 md:p-6 rounded-3xl border border-slate-200 shadow-2xs space-y-5">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                          <div>
+                            <span className="text-[11px] font-bold uppercase text-blue-600">
+                              {COMPANY_INFO.nome} • {COMPANY_INFO.cnpjCompleto}
+                            </span>
+                            <h3 className="text-lg font-black text-slate-900 mt-0.5">
+                              Pedido {selectedOrder.numeroPedido} • {selectedOrder.notaFiscal}
+                            </h3>
+                            <p className="text-xs text-slate-500">
+                              Transportadora: <strong>{selectedOrder.transportadora}</strong> • Coleta: {selectedOrder.motoristaPlaca}
+                            </p>
+                          </div>
+                          <span
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold border self-start ${
+                              getStatusBadge(selectedOrder.status).cls
+                            }`}
+                          >
+                            {getStatusBadge(selectedOrder.status).label}
+                          </span>
+                        </div>
+
+                        {/* Resumo de Destino e Pesos */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+                          <div>
+                            <span className="text-slate-400 block">Destinatário:</span>
+                            <strong className="text-slate-900 text-sm block">{selectedOrder.destinatario}</strong>
+                            <span className="text-slate-600">{selectedOrder.destinoCidadeUf}</span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 block">Conferente & Auditoria:</span>
+                            <strong className="text-slate-900 block">{selectedOrder.conferente}</strong>
+                            <span className="text-slate-600">
+                              Peso Real Total:{' '}
+                              <strong>
+                                {selectedOrder.itens
+                                  .reduce((a, b) => a + b.pesoBrutoKg * b.qtdEsperada, 0)
+                                  .toFixed(2)}{' '}
+                                kg
+                              </strong>{' '}
+                              | Taxável:{' '}
+                              <strong>
+                                {selectedOrder.itens
+                                  .reduce((a, b) => a + b.pesoTaxavelKg * b.qtdEsperada, 0)
+                                  .toFixed(2)}{' '}
+                                kg
+                              </strong>
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Último Payload Decodificado */}
+                        <div className="p-3.5 rounded-2xl bg-slate-900 text-slate-200 font-mono text-xs">
+                          <span className="text-[10px] uppercase tracking-wider text-emerald-400 font-bold block mb-1">
+                            Leitura Óptica QR Code em Tempo Real
+                          </span>
+                          <pre className="text-[11px] text-blue-300 overflow-x-auto whitespace-pre-wrap break-all">
+                            {lastDecodedPayload
+                              ? JSON.stringify(lastDecodedPayload)
+                              : `{"emissor":"${COMPANY_INFO.nome}","cnpj":"${COMPANY_INFO.cnpj}","aguardando_leitura":true}`}
+                          </pre>
+                        </div>
+
+                        {/* Card de Prova Emitida */}
+                        {selectedOrder.status !== 'AGUARDANDO_BIPAGEM' && selectedOrder.protocoloSaida && (
+                          <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2 text-emerald-900 font-extrabold text-sm">
+                                <ShieldCheck className="w-5 h-5 text-emerald-600" />
+                                Comprovante de Saída Auditado
+                              </div>
+                              <p className="text-xs text-emerald-800">
+                                Protocolo: <strong className="font-mono">{selectedOrder.protocoloSaida}</strong> • Saída: {selectedOrder.dataHoraSaida}
+                              </p>
+                              <p className="text-[11px] font-mono text-emerald-700 break-all">
+                                {selectedOrder.hashAuditoria}
+                              </p>
+                            </div>
+                            <button
+                              onClick={() => setReceiptModalOrder(selectedOrder)}
+                              className="px-4 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center justify-center gap-2 shrink-0"
+                            >
+                              <Eye className="w-4 h-4" />
+                              Visualizar Etiqueta
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {/* ================================================================ */}
+          {/* ABA 2: CADASTRO RIGOROSO DE PESO E DIMENSÕES (PEÇAS)             */}
+          {/* ================================================================ */}
+          {activeTab === 'cubagem' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Formulário de Cadastro */}
+              <div className="lg:col-span-5 bg-white p-5 md:p-6 rounded-3xl border border-slate-200 shadow-2xs h-fit">
+                <div className="flex items-center gap-3 pb-4 mb-5 border-b border-slate-100">
+                  <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+                    <Ruler className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-extrabold text-slate-900">
+                      Cadastro Rigoroso de Peças
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      {COMPANY_INFO.nome} • Fator Cubagem: (C × L × A) ÷ 6.000
+                    </p>
+                  </div>
+                </div>
+
+                {skuErrors.length > 0 && (
+                  <div className="mb-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-900 text-xs space-y-1">
+                    <div className="font-bold flex items-center gap-1.5 text-rose-700">
+                      <AlertOctagon className="w-4 h-4 shrink-0" />
+                      Corrija os campos obrigatórios:
+                    </div>
+                    <ul className="list-disc pl-5 space-y-0.5">
+                      {skuErrors.map((err, i) => (
+                        <li key={i}>{err}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <form onSubmit={handleSaveSku} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Código / SKU da Peça *
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Ex: ALT-9012"
+                        value={skuForm.codigo}
+                        onChange={e => setSkuForm({ ...skuForm, codigo: e.target.value })}
+                        className="w-full px-3.5 py-2.5 text-sm font-mono uppercase rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Código EAN / Barras (Opcional)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="789..."
+                        value={skuForm.ean}
+                        onChange={e => setSkuForm({ ...skuForm, ean: e.target.value })}
+                        className="w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Descrição Completa da Peça Automotiva *
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Alternador 12V 90A Linha Leve"
+                      value={skuForm.descricao}
+                      onChange={e => setSkuForm({ ...skuForm, descricao: e.target.value })}
+                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 outline-none"
+                    />
+                  </div>
+
+                  {/* Dimensões em cm */}
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Comp. (cm) *
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        placeholder="0"
+                        value={skuForm.comprimento}
+                        onChange={e => setSkuForm({ ...skuForm, comprimento: e.target.value })}
+                        className="w-full px-3 py-2.5 text-sm font-bold rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Largura (cm) *
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        placeholder="0"
+                        value={skuForm.largura}
+                        onChange={e => setSkuForm({ ...skuForm, largura: e.target.value })}
+                        className="w-full px-3 py-2.5 text-sm font-bold rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Altura (cm) *
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        placeholder="0"
+                        value={skuForm.altura}
+                        onChange={e => setSkuForm({ ...skuForm, altura: e.target.value })}
+                        className="w-full px-3 py-2.5 text-sm font-bold rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-600 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Peso Bruto (kg ou g) + Tipo de Embalagem */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Peso Bruto Aferido *
+                      </label>
+                      <div className="flex">
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          value={skuForm.pesoValor}
+                          onChange={e => setSkuForm({ ...skuForm, pesoValor: e.target.value })}
+                          className="w-full px-3 py-2.5 text-sm font-bold rounded-l-xl border border-r-0 border-slate-300 focus:ring-2 focus:ring-blue-600 outline-none"
+                        />
+                        <select
+                          value={skuForm.pesoUnidade}
+                          onChange={e => setSkuForm({ ...skuForm, pesoUnidade: e.target.value })}
+                          className="px-2.5 py-2.5 text-xs font-bold bg-slate-100 border border-slate-300 rounded-r-xl"
+                        >
+                          <option value="kg">kg</option>
+                          <option value="g">g</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Tipo de Embalagem *
+                      </label>
+                      <select
+                        value={skuForm.embalagem}
+                        onChange={e => setSkuForm({ ...skuForm, embalagem: e.target.value })}
+                        className="w-full px-3 py-2.5 text-xs font-bold rounded-xl border border-slate-300 bg-white"
+                      >
+                        <option>Caixa Papelão</option>
+                        <option>Engradado Madeira</option>
+                        <option>Saco Reforçado</option>
+                        <option>Pallet</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Flag Fragilidade / Óleo / Fluido */}
+                  <label className="flex items-center gap-2.5 p-3 rounded-xl bg-amber-50/80 border border-amber-200 text-xs font-semibold text-amber-950 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={skuForm.fragilOuFluido}
+                      onChange={e => setSkuForm({ ...skuForm, fragilOuFluido: e.target.checked })}
+                      className="w-4 h-4 rounded text-amber-600"
+                    />
+                    <Droplets className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Peça Frágil / Contém Óleo ou Fluido Automotivo</span>
+                  </label>
+
+                  {/* Painel de Cálculo Instantâneo */}
+                  <div className="p-4 rounded-2xl bg-slate-900 text-white space-y-1.5 text-xs">
+                    <div className="flex justify-between text-slate-400">
+                      <span>Peso Real:</span>
+                      <span className="font-semibold text-slate-200">{pesoBrutoKg.toFixed(3)} kg</span>
+                    </div>
+                    <div className="flex justify-between text-slate-400">
+                      <span>Peso Cubado ((C×L×A) ÷ 6.000):</span>
+                      <span className="font-semibold text-blue-300">{pesoCubadoKg.toFixed(3)} kg</span>
+                    </div>
+                    <div className="pt-2 border-t border-slate-700 flex justify-between items-center">
+                      <span className="font-bold uppercase text-emerald-400">Peso Taxável Final:</span>
+                      <span className="text-base font-black text-white">{pesoTaxavelKg.toFixed(2)} kg</span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition"
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    Gravar Peça & Gerar QR Code
+                  </button>
+                </form>
+              </div>
+
+              {/* Catálogo de Peças Cadastradas */}
+              <div className="lg:col-span-7 bg-white p-5 md:p-6 rounded-3xl border border-slate-200 shadow-2xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-extrabold text-slate-900">
+                      Peças Auditadas ({skus.length})
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Cada peça recebe seu QR Code único para conferência na expedição
+                    </p>
+                  </div>
+                  {skus.length > 0 && (
+                    <div className="relative">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                      <input
+                        type="text"
+                        placeholder="Filtrar código ou descrição..."
+                        value={skuSearch}
+                        onChange={e => setSkuSearch(e.target.value)}
+                        className="pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 w-full sm:w-56"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {skus.length === 0 ? (
+                  <div className="p-10 rounded-2xl border-2 border-dashed border-slate-200 text-center space-y-2">
+                    <Ruler className="w-8 h-8 text-slate-400 mx-auto" />
+                    <p className="text-sm font-bold text-slate-700">Nenhuma peça cadastrada ainda</p>
+                    <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                      Preencha o formulário ao lado com o código, peso e medidas reais da peça para gerar seu QR Code de expedição.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {skus
+                      .filter(
+                        s =>
+                          s.codigo.toLowerCase().includes(skuSearch.toLowerCase()) ||
+                          s.descricao.toLowerCase().includes(skuSearch.toLowerCase())
+                      )
+                      .map(sku => {
+                        const qrPayload = JSON.stringify({
+                          emissor: COMPANY_INFO.nome,
+                          cnpj: COMPANY_INFO.cnpj,
+                          sku: sku.codigo,
+                          peso_g: Math.round(sku.pesoBrutoKg * 1000),
+                          dim: `${sku.comprimento}x${sku.largura}x${sku.altura}`
+                        });
+                        return (
+                          <div
+                            key={sku.id}
+                            className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="p-1.5 bg-white border border-slate-200 rounded-xl shrink-0">
+                                <HighDensityQRCode value={qrPayload} size={52} />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-mono font-extrabold text-xs text-blue-700">
+                                    {sku.codigo}
+                                  </span>
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700">
+                                    {sku.embalagem}
+                                  </span>
+                                  {sku.fragilOuFluido && (
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
+                                      Frágil/Fluido
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs md:text-sm font-bold text-slate-900 truncate mt-0.5">
+                                  {sku.descricao}
+                                </p>
+                                <p className="text-[11px] text-slate-500 mt-0.5">
+                                  Dim: {sku.comprimento}×{sku.largura}×{sku.altura} cm • Real: {sku.pesoBrutoKg.toFixed(2)} kg • Cubado: {sku.pesoCubadoKg.toFixed(2)} kg
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <span className="block text-[10px] uppercase font-bold text-slate-400">
+                                Taxável
+                              </span>
+                              <span className="inline-block font-black text-sm text-slate-900 bg-blue-100 px-2.5 py-1 rounded-lg">
+                                {sku.pesoTaxavelKg.toFixed(2)} kg
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ================================================================ */}
+          {/* ABA 3: RASTREIO & PAINEL DE OCORRÊNCIAS                           */}
+          {/* ================================================================ */}
+          {activeTab === 'rastreio' && (
+            <div className="space-y-6">
+              {/* Bloco 1: Rastreio de Pedidos Expedidos */}
+              <div className="bg-white p-5 md:p-6 rounded-3xl border border-slate-200 shadow-2xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-extrabold text-slate-900">
+                      Acompanhamento de Entregas & Coletas ({orders.length})
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Atualize o status operacional conforme a coleta e entrega da transportadora
+                    </p>
+                  </div>
+                </div>
+
+                {orders.length === 0 ? (
+                  <div className="p-8 rounded-2xl border-2 border-dashed border-slate-200 text-center space-y-2">
+                    <Truck className="w-8 h-8 text-slate-400 mx-auto" />
+                    <p className="text-sm font-bold text-slate-700">Nenhum despacho registrado</p>
+                    <p className="text-xs text-slate-500">
+                      Os pedidos criados e bipados na aba Expedição QR aparecerão aqui automaticamente.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {orders.map(ord => {
+                      const badge = getStatusBadge(ord.status);
+                      return (
+                        <div
+                          key={ord.id}
+                          className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3"
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-mono font-black text-sm text-slate-900">
+                                  {ord.numeroPedido}
+                                </span>
+                                <span className="text-xs text-slate-500">({ord.notaFiscal})</span>
+                                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badge.cls}`}>
+                                  {badge.label}
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-700 mt-1">
+                                Destino: <strong>{ord.destinatario}</strong> — {ord.destinoCidadeUf} • Transp.:{' '}
+                                <strong>{ord.transportadora}</strong>
+                              </p>
+                            </div>
+
+                            {/* Botões de Progressão de Status */}
+                            <div className="flex flex-wrap items-center gap-2">
+                              {ord.status === 'ETIQUETA_EMITIDA' && (
+                                <button
+                                  onClick={() =>
+                                    handleAdvanceOrderStatus(
+                                      ord.id,
+                                      'COLETADO',
+                                      'Coletado pela Transportadora'
+                                    )
+                                  }
+                                  className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
+                                >
+                                  Confirmar Coleta na Doca
+                                </button>
+                              )}
+                              {ord.status === 'COLETADO' && (
+                                <button
+                                  onClick={() =>
+                                    handleAdvanceOrderStatus(ord.id, 'EM_TRANSITO', 'Em Trânsito')
+                                  }
+                                  className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+                                >
+                                  Marcar Em Trânsito
+                                </button>
+                              )}
+                              {(ord.status === 'EM_TRANSITO' || ord.status === 'COLETADO') && (
+                                <button
+                                  onClick={() =>
+                                    handleAdvanceOrderStatus(
+                                      ord.id,
+                                      'ENTREGUE',
+                                      'Entregue ao Destinatário'
+                                    )
+                                  }
+                                  className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                                >
+                                  Confirmar Entrega
+                                </button>
+                              )}
+                              {ord.protocoloSaida && (
+                                <button
+                                  onClick={() => setReceiptModalOrder(ord)}
+                                  className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-bold"
+                                >
+                                  Ver Comprovante
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Bloco 2: Painel de Ocorrências */}
+              <div className="bg-white p-5 md:p-6 rounded-3xl border border-slate-200 shadow-2xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                      <AlertTriangle className="w-5 h-5 text-rose-600" />
+                      Painel de Ocorrências de Transporte ({occurrences.length})
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Registre avarias, extravios, recusas ou atrasos vinculados a um pedido
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      if (orders.length === 0) {
+                        pushSystemAlert({
+                          title: 'Nenhum Pedido Disponível',
+                          message: 'Crie um pedido de expedição antes de registrar uma ocorrência.',
+                          type: 'INFO'
+                        });
+                        return;
+                      }
+                      setOccForm(prev => ({ ...prev, orderId: orders[0].id }));
+                      setShowOccurrenceModal(true);
+                    }}
+                    className="w-full sm:w-auto px-4 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-2"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Registrar Ocorrência
+                  </button>
+                </div>
+
+                {occurrences.length === 0 ? (
+                  <div className="p-8 rounded-2xl border-2 border-dashed border-slate-200 text-center space-y-1">
+                    <ShieldCheck className="w-8 h-8 text-emerald-500 mx-auto" />
+                    <p className="text-sm font-bold text-slate-700">Nenhuma ocorrência registrada</p>
+                    <p className="text-xs text-slate-500">
+                      Operação sem registros de sinistro, atraso ou avaria.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {occurrences.map(occ => (
+                      <div
+                        key={occ.id}
+                        className="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-2.5 flex flex-col justify-between"
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="font-mono font-black text-xs text-slate-900">
+                              {occ.id} • Pedido {occ.numeroPedido}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                occ.status === 'RESOLVIDA'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-rose-100 text-rose-800'
+                              }`}
+                            >
+                              {occ.status} ({occ.gravidade})
+                            </span>
+                          </div>
+                          <h3 className="text-sm font-bold text-slate-900">{occ.tipo}</h3>
+                          <p className="text-xs text-slate-600 leading-relaxed">{occ.descricao}</p>
+                        </div>
+
+                        <div className="pt-2.5 border-t border-slate-200 flex items-center justify-between text-[11px]">
+                          <span className="text-slate-500">
+                            {occ.transportadora} • {occ.abertura}
+                          </span>
+                          {occ.status !== 'RESOLVIDA' && (
+                            <button
+                              onClick={() => handleResolveOccurrence(occ.id)}
+                              className="font-bold text-emerald-700 hover:text-emerald-900"
+                            >
+                              Encerrar Ocorrência ✓
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ================================================================ */}
+          {/* ABA 4: CENTRAL DE NOTIFICAÇÕES AUTOMÁTICAS (PC & SMARTPHONE)     */}
+          {/* ================================================================ */}
+          {activeTab === 'alertas' && (
+            <div className="bg-white p-5 md:p-6 rounded-3xl border border-slate-200 shadow-2xs space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    Central de Notificações Automáticas ({alerts.length})
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Histórico em tempo real de todos os pop-ups disparados no PC e Smartphone
+                  </p>
+                </div>
+                {alerts.length > 0 && (
+                  <button
+                    onClick={markAllAlertsRead}
+                    className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700"
+                  >
+                    Marcar todas como lidas
+                  </button>
+                )}
+              </div>
+
+              {alerts.length === 0 ? (
+                <div className="p-10 rounded-2xl border-2 border-dashed border-slate-200 text-center space-y-2">
+                  <Bell className="w-8 h-8 text-slate-400 mx-auto" />
+                  <p className="text-sm font-bold text-slate-700">Nenhuma notificação emitida ainda</p>
+                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                    Sempre que você cadastrar uma peça, concluir uma bipagem QR Code, emitir uma etiqueta ou registrar uma ocorrência, um pop-up automático será exibido na tela e registrado aqui.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {alerts.map(al => (
+                    <div
+                      key={al.id}
+                      className={`p-4 rounded-2xl border flex items-start justify-between gap-3 ${
+                        al.type === 'CRITICA'
+                          ? 'bg-rose-50/70 border-rose-200'
+                          : al.type === 'SUCCESS'
+                          ? 'bg-emerald-50/70 border-emerald-200'
+                          : 'bg-slate-50 border-slate-200'
+                      }`}
+                    >
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-extrabold text-slate-900">{al.title}</span>
+                          <span className="text-[10px] font-mono text-slate-400">{al.timestamp}</span>
+                        </div>
+                        <p className="text-xs text-slate-700">{al.message}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* ==================================================================== */}
+      {/* BARRA INFERIOR FIXA PARA SMARTPHONE (MOBILE BOTTOM NAVIGATION BAR)   */}
+      {/* ==================================================================== */}
+      <nav
+        aria-label="Navegação Mobile"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-2 py-1.5 flex items-center justify-around shadow-2xl"
+      >
+        {navItems.map(item => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              onClick={() => {
+                setActiveTab(item.id);
+                if (item.id === 'alertas') markAllAlertsRead();
+              }}
+              className={`relative flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl min-w-[72px] transition ${
+                isActive ? 'text-blue-400 bg-slate-900' : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Icon className="w-5 h-5 mb-1" />
+              <span className="text-[10px] font-bold tracking-tight">{item.shortLabel}</span>
+              {item.badge > 0 && (
+                <span className="absolute top-1 right-2.5 px-1.5 min-w-[18px] h-[18px] rounded-full bg-blue-600 text-white text-[10px] font-extrabold flex items-center justify-center">
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* ==================================================================== */}
+      {/* MODAL: CRIAR NOVO PEDIDO DE EXPEDIÇÃO                                */}
+      {/* ==================================================================== */}
+      {showNewOrderModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between shrink-0">
+              <div>
+                <span className="text-[10px] font-mono text-blue-300 block">
+                  {COMPANY_INFO.nome} • {COMPANY_INFO.cnpjCompleto}
+                </span>
+                <h3 className="font-extrabold text-sm md:text-base">
+                  Novo Pedido para Conferência QR Code
+                </h3>
+              </div>
+              <button
+                onClick={() => setShowNewOrderModal(false)}
+                className="text-slate-400 hover:text-white p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateOrder} className="p-5 space-y-4 overflow-y-auto">
+              {orderFormError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-xs font-bold">
+                  {orderFormError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Nº Pedido / Romaneio *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ex: PED-1001"
+                    value={orderForm.numeroPedido}
+                    onChange={e => setOrderForm({ ...orderForm, numeroPedido: e.target.value })}
+                    className="w-full px-3 py-2.5 text-xs font-mono uppercase rounded-xl border border-slate-300"
+                  />
                 </div>
                 <div>
-                    <h1 class="text-xl font-bold tracking-tight flex items-center gap-2">
-                        DL AUTO PEÇAS
-                        <span id="firebaseStatusBadge" class="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 font-normal px-2 py-0.5 rounded-full flex items-center gap-1">
-                            <i class="fas fa-spinner fa-spin text-[8px]"></i> Conectando Firebase...
-                        </span>
-                    </h1>
-                    <p class="text-xs text-slate-400">Extrato de Crediário & Sincronização em Nuvem em Tempo Real</p>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Número da NF-e *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ex: NF-e 004.120"
+                    value={orderForm.notaFiscal}
+                    onChange={e => setOrderForm({ ...orderForm, notaFiscal: e.target.value })}
+                    className="w-full px-3 py-2.5 text-xs font-mono uppercase rounded-xl border border-slate-300"
+                  />
                 </div>
-            </div>
-            <div class="flex items-center gap-2">
-                <button onclick="abrirModalClientes()" class="flex items-center space-x-2 text-xs bg-slate-800 hover:bg-slate-700 py-2 px-3.5 rounded-lg border border-slate-700 text-amber-400 transition font-semibold">
-                    <i class="fas fa-users"></i>
-                    <span>Clientes Salvos (<span id="countClientesBadge">0</span>)</span>
-                </button>
-                <button onclick="novoCrediario()" class="flex items-center space-x-2 text-xs bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-2 px-3.5 rounded-lg transition shadow-sm">
-                    <i class="fas fa-plus-circle"></i>
-                    <span>Novo Crediário / Limpar Peças</span>
-                </button>
-            </div>
-        </div>
-    </header>
+              </div>
 
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            
-            <!-- PAINEL ESQUERDO: Formulários e Clientes (Colunas 1 a 7) -->
-            <div class="lg:col-span-7 space-y-6 no-print">
-                
-                <!-- Card 1: Dados Fixos da Loja -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
-                    <div class="flex items-center justify-between font-semibold text-slate-900 text-lg mb-3">
-                        <span class="flex items-center gap-2.5">
-                            <i class="fas fa-store text-amber-600"></i>
-                            Dados da Empresa (DL AUTO PEÇAS)
-                        </span>
-                        <span class="text-xs font-semibold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full flex items-center gap-1">
-                            <i class="fas fa-lock text-[10px]"></i> Dados Fixos
-                        </span>
-                    </div>
-                    
-                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm space-y-2 text-slate-700">
-                        <div class="flex flex-col sm:flex-row sm:justify-between border-b border-slate-200 pb-1.5">
-                            <span class="font-bold text-slate-900">Razão / Nome:</span>
-                            <span>DL AUTO PEÇAS</span>
-                        </div>
-                        <div class="flex flex-col sm:flex-row sm:justify-between border-b border-slate-200 pb-1.5">
-                            <span class="font-bold text-slate-900">CNPJ:</span>
-                            <span class="font-mono">18.615.637/0001-58</span>
-                        </div>
-                        <div class="flex flex-col sm:flex-row sm:justify-between border-b border-slate-200 pb-1.5">
-                            <span class="font-bold text-slate-900">Endereço:</span>
-                            <span>RUA HERACLIO MENDES DE CAMARGO, 3300 - CEP: 84168-260</span>
-                        </div>
-                    </div>
-
-                    <!-- Dados Fixos do PIX com Ação de Quitação Automática -->
-                    <div class="mt-4 bg-emerald-50 p-4 rounded-xl border border-emerald-200 space-y-2 text-xs text-slate-800">
-                        <div class="flex items-center justify-between font-bold text-emerald-900 uppercase tracking-wider mb-1">
-                            <span class="flex items-center gap-1.5"><i class="fas fa-qrcode text-emerald-600"></i> Chave PIX Fixo</span>
-                            <button onclick="copiarChavePixEQuitar()" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-lg shadow-sm transition flex items-center gap-1.5">
-                                <i class="fas fa-copy"></i> Copiar PIX + Gerar Recibo
-                            </button>
-                        </div>
-                        <div><span class="font-semibold text-slate-600">Chave PIX (CNPJ):</span> <span class="font-mono font-bold bg-white px-2 py-0.5 rounded border border-emerald-200 text-emerald-900">18.615.637/0001-58</span></div>
-                        <div><span class="font-semibold text-slate-600">Titular / Beneficiário:</span> <span class="font-semibold text-slate-900">DANIELLE APARECIDA BATISTA LOURENÇO</span></div>
-                    </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Cliente / Destinatário *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Nome da oficina / cliente"
+                    value={orderForm.destinatario}
+                    onChange={e => setOrderForm({ ...orderForm, destinatario: e.target.value })}
+                    className="w-full px-3 py-2.5 text-xs rounded-xl border border-slate-300"
+                  />
                 </div>
-
-                <!-- Card 2: Seleção e Cadastro Automático do Cliente -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-4 border-b border-slate-100">
-                        <h3 class="font-semibold text-slate-900 text-lg flex items-center gap-2.5">
-                            <i class="fas fa-user-tag text-amber-600"></i>
-                            Dados do Cliente
-                        </h3>
-                        <div class="inline-flex rounded-xl p-1 bg-slate-100 border border-slate-200 text-xs font-semibold">
-                            <button id="btnModoCrediario" onclick="setModoDocumento('CREDIARIO')" class="px-3 py-1.5 rounded-lg transition bg-amber-500 text-slate-900 shadow">
-                                <i class="fas fa-clock mr-1"></i> Crediário / Em Aberto
-                            </button>
-                            <button id="btnModoComprovante" onclick="setModoDocumento('COMPROVANTE')" class="px-3 py-1.5 rounded-lg transition text-slate-600 hover:text-slate-900">
-                                <i class="fas fa-check-circle mr-1"></i> Comprovante de Pagamento
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Seletor Rápido de Clientes Sincronizados com Firebase -->
-                    <div class="mb-4 bg-amber-50/60 p-3.5 rounded-xl border border-amber-200/80">
-                        <label class="block text-xs font-bold text-amber-900 uppercase tracking-wider mb-1 flex items-center justify-between">
-                            <span><i class="fas fa-cloud-download-alt mr-1"></i> Selecionar Cliente Salvo no Firebase</span>
-                            <span class="text-[10px] text-emerald-700 font-bold bg-emerald-100 px-2 py-0.5 rounded-full"><i class="fas fa-sync-alt fa-spin mr-1"></i> Tempo Real</span>
-                        </label>
-                        <select id="selectClienteSalvo" onchange="selecionarClienteCadastrado(this.value)" class="w-full px-3 py-2 text-sm rounded-lg border border-amber-300 focus:ring-2 focus:ring-amber-500 bg-white outline-none font-medium text-slate-800">
-                            <option value="">-- Carregando base de clientes do Firebase... --</option>
-                        </select>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">
-                                Nome do Cliente * <span class="text-[10px] text-emerald-600 font-normal">(Auto-Salva no Cloud)</span>
-                            </label>
-                            <input type="text" id="clienteNome" oninput="aoDigitarCliente()" placeholder="Nome completo do cliente" class="w-full px-3.5 py-2 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none transition">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">WhatsApp / Celular *</label>
-                            <input type="text" id="clienteTelefone" oninput="aoDigitarCliente()" placeholder="(00) 00000-0000" class="w-full px-3.5 py-2 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none transition">
-                        </div>
-                    </div>
-                    
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">CPF / CNPJ (Opcional)</label>
-                            <input type="text" id="clienteDocumento" oninput="aoDigitarCliente()" placeholder="000.000.000-00" class="w-full px-3.5 py-2 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none transition">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Endereço do Cliente (Opcional)</label>
-                            <input type="text" id="clienteEndereco" oninput="aoDigitarCliente()" placeholder="Rua, número, bairro..." class="w-full px-3.5 py-2 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none transition">
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Data Emissão</label>
-                            <input type="date" id="dataEmissao" onchange="atualizarCupom()" class="w-full px-3.5 py-2 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none transition">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Data Pagamento / Venc.</label>
-                            <input type="date" id="dataVencimento" onchange="atualizarCupom()" class="w-full px-3.5 py-2 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none transition">
-                        </div>
-                    </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Cidade / UF Destino *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ex: Curitiba - PR"
+                    value={orderForm.destinoCidadeUf}
+                    onChange={e => setOrderForm({ ...orderForm, destinoCidadeUf: e.target.value })}
+                    className="w-full px-3 py-2.5 text-xs rounded-xl border border-slate-300"
+                  />
                 </div>
+              </div>
 
-                <!-- Card 3: Adição de Peças / Itens com Controle de Pagamento -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
-                    <div class="flex items-center justify-between mb-4">
-                        <h3 class="font-semibold text-slate-900 text-lg flex items-center gap-2.5">
-                            <i class="fas fa-wrench text-amber-600"></i>
-                            Auto Peças & Lançamentos
-                        </h3>
-                        <div class="flex items-center gap-2">
-                            <button type="button" onclick="marcarTodosItens(true)" class="text-[11px] bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-md border border-emerald-200 font-semibold transition">
-                                <i class="fas fa-check-double mr-1"></i> Quitar Todos
-                            </button>
-                            <button type="button" onclick="marcarTodosItens(false)" class="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-md border border-slate-200 font-semibold transition">
-                                <i class="fas fa-times mr-1"></i> Abrir Todos
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Formulário de Entrada de Item -->
-                    <form id="formAdicionarItem" onsubmit="adicionarItem(event)" class="bg-slate-50 p-4 rounded-xl border border-slate-200 mb-5 space-y-3">
-                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                            <div class="sm:col-span-3">
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Data Compra</label>
-                                <input type="date" id="inputItemData" required class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none">
-                            </div>
-                            <div class="sm:col-span-4">
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Descrição da Peça</label>
-                                <input type="text" id="inputItemDesc" placeholder="Ex: Jogo de Velas Bosch" required class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none">
-                            </div>
-                            <div class="sm:col-span-2">
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Qtd.</label>
-                                <input type="number" id="inputItemQtd" min="1" value="1" required class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none">
-                            </div>
-                            <div class="sm:col-span-3">
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">Valor Unit. (R$)</label>
-                                <input type="number" id="inputItemValor" step="0.01" min="0.01" placeholder="0.00" required class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none">
-                            </div>
-                        </div>
-                        <button type="submit" class="w-full py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-medium text-sm rounded-lg shadow-sm transition flex items-center justify-center gap-2">
-                            <i class="fas fa-plus-circle"></i> Adicionar Peça ao Extrato
-                        </button>
-                    </form>
-
-                    <!-- Tabela de Peças Adicionadas -->
-                    <div class="overflow-x-auto rounded-xl border border-slate-200 mb-4">
-                        <table class="w-full text-left text-sm">
-                            <thead class="bg-slate-100 text-slate-600 text-xs font-semibold uppercase tracking-wider">
-                                <tr>
-                                    <th class="p-3 text-center">Status</th>
-                                    <th class="p-3">Data</th>
-                                    <th class="p-3">Peça / Produto</th>
-                                    <th class="p-3 text-center">Qtd</th>
-                                    <th class="p-3 text-right">Total</th>
-                                    <th class="p-3 text-center">Ação</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tabelaItensCorpo" class="divide-y divide-slate-200">
-                                <!-- Preenchido dinamicamente -->
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!-- Ajustes de Desconto / Acréscimo -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 mb-4">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-600 mb-1">Desconto Geral (R$)</label>
-                            <input type="number" id="valorDesconto" step="0.01" min="0" value="0" oninput="atualizarCupom()" placeholder="0.00" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-600 mb-1">Acréscimo / Juros (R$)</label>
-                            <input type="number" id="valorAcrescimo" step="0.01" min="0" value="0" oninput="atualizarCupom()" placeholder="0.00" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none">
-                        </div>
-                    </div>
-
-                    <!-- Resumo dos Totais -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-900 text-white p-4 rounded-xl">
-                        <div>
-                            <span class="text-xs text-slate-400 block uppercase tracking-wider">Total do Lançamento</span>
-                            <span id="formValorTotal" class="text-2xl font-bold text-amber-400">R$ 0,00</span>
-                        </div>
-                        <div class="sm:text-right border-t sm:border-t-0 sm:border-l border-slate-700 pt-2 sm:pt-0 sm:pl-4">
-                            <span class="text-xs text-emerald-400 block uppercase tracking-wider">Valor Pago / Quitado</span>
-                            <span id="formValorPagoTotal" class="text-2xl font-bold text-emerald-400">R$ 0,00</span>
-                        </div>
-                    </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Transportadora *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ex: Jadlog / Braspress"
+                    value={orderForm.transportadora}
+                    onChange={e => setOrderForm({ ...orderForm, transportadora: e.target.value })}
+                    className="w-full px-3 py-2.5 text-xs rounded-xl border border-slate-300"
+                  />
                 </div>
-
-                <!-- Observações -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
-                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2 flex items-center gap-2">
-                        <i class="fas fa-comment-dots text-amber-600"></i> Observações / Recado no Comprovante
-                    </label>
-                    <textarea id="mensagemAgradecimento" rows="2" oninput="atualizarCupom()" class="w-full p-3 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none transition" placeholder="Ex: Pagamento recebido com sucesso via PIX. Obrigado pela preferência!"></textarea>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Motorista / Placa
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Opcional"
+                    value={orderForm.motoristaPlaca}
+                    onChange={e => setOrderForm({ ...orderForm, motoristaPlaca: e.target.value })}
+                    className="w-full px-3 py-2.5 text-xs rounded-xl border border-slate-300"
+                  />
                 </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Conferente *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Seu nome"
+                    value={orderForm.conferente}
+                    onChange={e => setOrderForm({ ...orderForm, conferente: e.target.value })}
+                    className="w-full px-3 py-2.5 text-xs rounded-xl border border-slate-300"
+                  />
+                </div>
+              </div>
 
-            </div>
-
-            <!-- PAINEL DIREITO: Visualização do Cupom e Envio (Colunas 8 a 12) -->
-            <div class="lg:col-span-5 space-y-6">
-                
-                <!-- Botões de Ação Dinâmicos -->
-                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 no-print space-y-3">
-                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
-                        <span>Ações Rápidas de Envio</span>
-                        <span id="badgeModoAtual" class="text-[10px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full">CREDIARIO</span>
-                    </h3>
-                    
-                    <button id="btnEnviarWhatsAppMain" onclick="enviarWhatsApp()" class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-md transition flex items-center justify-center gap-2 text-base">
-                        <i class="fab fa-whatsapp text-xl"></i> <span id="lblBtnWhats">Enviar Extrato no WhatsApp</span>
+              {/* Adicionar Peças ao Pedido */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <span className="text-xs font-extrabold text-slate-800 block">
+                  Adicionar Peças Auditadas ao Pedido:
+                </span>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <select
+                    value={draftSelectedSkuCode}
+                    onChange={e => setDraftSelectedSkuCode(e.target.value)}
+                    className="flex-1 px-3 py-2.5 text-xs font-semibold rounded-xl border border-slate-300 bg-white"
+                  >
+                    {skus.map(s => (
+                      <option key={s.codigo} value={s.codigo}>
+                        {s.codigo} — {s.descricao} ({s.pesoTaxavelKg.toFixed(2)} kg)
+                      </option>
+                    ))}
+                  </select>
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      min="1"
+                      value={draftQty}
+                      onChange={e => setDraftQty(e.target.value)}
+                      className="w-20 px-3 py-2.5 text-xs font-bold text-center rounded-xl border border-slate-300 bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddDraftItem}
+                      className="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shrink-0"
+                    >
+                      + Incluir
                     </button>
-
-                    <div class="grid grid-cols-2 gap-2">
-                        <button onclick="copiarTextoWhatsApp()" class="py-2.5 px-3 bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium rounded-lg transition flex items-center justify-center gap-1.5">
-                            <i class="fas fa-copy"></i> Copiar P/ WhatsApp
-                        </button>
-                        <button onclick="imprimirCupom()" class="py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg transition flex items-center justify-center gap-1.5">
-                            <i class="fas fa-print"></i> Imprimir / PDF
-                        </button>
-                    </div>
-
-                    <div class="pt-2 border-t border-slate-100 flex gap-2">
-                        <button onclick="copiarChavePixEQuitar()" class="w-full py-2 px-3 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-bold rounded-lg transition flex items-center justify-center gap-1.5">
-                            <i class="fas fa-qrcode"></i> Copiar PIX & Dar Baixa
-                        </button>
-                    </div>
+                  </div>
                 </div>
 
-                <!-- PRÉ-VISUALIZAÇÃO DO CUPOM / COMPROVANTE DL AUTO PEÇAS -->
-                <div class="print-only-wrapper">
-                    <!-- Topo denteado -->
-                    <div class="receipt-edge-top h-4 no-print"></div>
-                    
-                    <!-- Papel do Cupom -->
-                    <div id="cupomPapel" class="receipt-paper bg-white p-6 sm:p-7 text-slate-800 font-receipt receipt-shadow transition-all relative">
-                        
-                        <!-- Marca d'água Dinâmica -->
-                        <div id="watermarkStatus" class="absolute top-12 right-6 border-2 border-red-500/30 text-red-500/40 font-bold px-3 py-1 rounded text-xs uppercase tracking-widest rotate-12 select-none pointer-events-none">
-                            EM ABERTO
-                        </div>
+                {orderDraftItems.length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    {orderDraftItems.map(it => (
+                      <div
+                        key={it.codigo}
+                        className="flex items-center justify-between text-xs bg-white px-3 py-2 rounded-xl border border-slate-200"
+                      >
+                        <span className="font-bold text-slate-800 truncate">
+                          {it.qtdEsperada}x {it.codigo} — {it.descricao}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOrderDraftItems(prev => prev.filter(x => x.codigo !== it.codigo))
+                          }
+                          className="text-rose-600 font-bold ml-2"
+                        >
+                          Remover
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
-                        <!-- Cabeçalho da Empresa DL AUTO PEÇAS -->
-                        <div class="text-center pb-4 border-b-2 border-dashed border-slate-300">
-                            <h2 class="font-bold text-xl text-slate-900 uppercase tracking-tight leading-tight">DL AUTO PEÇAS</h2>
-                            <p class="text-[11px] text-slate-600 mt-1 font-semibold">CNPJ: 18.615.637/0001-58</p>
-                            <p class="text-[11px] text-slate-600">RUA HERACLIO MENDES DE CAMARGO, 3300</p>
-                            <p class="text-[11px] text-slate-600">CEP: 84168-260</p>
-                        </div>
-
-                        <!-- Título do Extrato/Comprovante -->
-                        <div class="text-center py-3 my-1 border-b border-slate-200">
-                            <span id="viewTituloDoc" class="font-bold text-sm tracking-widest text-slate-800 uppercase block">EXTRATO DE CREDIÁRIO</span>
-                            <div class="flex justify-between text-[11px] text-slate-500 mt-1 px-1">
-                                <span id="viewDataEmissao">Emissão: --/--/----</span>
-                                <span id="viewDataVencimento">Venc: --/--/----</span>
-                            </div>
-                        </div>
-
-                        <!-- Dados do Cliente no Extrato -->
-                        <div class="py-3 text-xs space-y-1 border-b-2 border-dashed border-slate-300">
-                            <div><span class="font-bold uppercase">CLIENTE:</span> <span id="viewClienteNome" class="font-medium">---</span></div>
-                            <div id="viewClienteTelWrapper"><span class="font-bold uppercase">TEL/WHATS:</span> <span id="viewClienteTel">---</span></div>
-                            <div id="viewClienteDocWrapper"><span class="font-bold uppercase">CPF/CNPJ:</span> <span id="viewClienteDoc">---</span></div>
-                            <div id="viewClienteEndWrapper"><span class="font-bold uppercase">ENDEREÇO:</span> <span id="viewClienteEnd">---</span></div>
-                        </div>
-
-                        <!-- Tabela de Peças -->
-                        <div class="py-4">
-                            <div id="viewHeaderTabela" class="text-xs font-bold uppercase mb-2 text-slate-700">
-                                RELAÇÃO DE PEÇAS
-                            </div>
-                            
-                            <!-- Cabeçalho Tabela Cupom -->
-                            <div class="grid grid-cols-12 text-[10px] font-bold border-b border-slate-300 pb-1 mb-2 text-slate-600">
-                                <span class="col-span-3">DATA</span>
-                                <span class="col-span-5">DESCRIÇÃO</span>
-                                <span class="col-span-1 text-center">QTD</span>
-                                <span class="col-span-3 text-right">VALOR</span>
-                            </div>
-
-                            <!-- Lista de Itens Renderizada -->
-                            <div id="viewListaItens" class="space-y-2 text-xs">
-                                <!-- Renderizado via JS -->
-                            </div>
-                        </div>
-
-                        <!-- Detalhamento de Totais -->
-                        <div class="border-t-2 border-dashed border-slate-300 pt-3 space-y-1 text-xs">
-                            <div id="viewSubtotalRow" class="flex justify-between text-slate-600">
-                                <span>Subtotal:</span>
-                                <span id="viewSubtotal">R$ 0,00</span>
-                            </div>
-                            <div id="viewDescontoRow" class="flex justify-between text-emerald-600 font-medium hidden">
-                                <span>Desconto:</span>
-                                <span id="viewDesconto">- R$ 0,00</span>
-                            </div>
-                            <div id="viewAcrescimoRow" class="flex justify-between text-red-600 font-medium hidden">
-                                <span>Acréscimo/Juros:</span>
-                                <span id="viewAcrescimo">+ R$ 0,00</span>
-                            </div>
-                            <div class="flex justify-between items-center text-sm font-bold text-slate-900 pt-2 border-t border-slate-200">
-                                <span id="lblTotalFinalView" class="uppercase tracking-wider">TOTAL EM ABERTO:</span>
-                                <span id="viewValorTotal" class="text-base text-red-600 font-bold">R$ 0,00</span>
-                            </div>
-                        </div>
-
-                        <!-- Área Fixo PIX DL Auto Peças -->
-                        <div class="my-4 bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs space-y-1.5">
-                            <div class="flex items-center justify-between font-bold text-slate-800">
-                                <span class="flex items-center gap-1">
-                                    <i class="fas fa-qrcode text-emerald-600"></i> PAGAMENTO PIX
-                                </span>
-                            </div>
-                            <div class="text-[11px] text-slate-600 space-y-0.5">
-                                <div><span class="font-semibold">CHAVE CNPJ:</span> <span class="font-mono font-bold bg-slate-200 px-1 rounded">18.615.637/0001-58</span></div>
-                                <div><span class="font-semibold">TITULAR:</span> <span>DANIELLE APARECIDA BATISTA LOURENÇO</span></div>
-                            </div>
-                        </div>
-
-                        <!-- Mensagem de Rodapé -->
-                        <div class="text-center pt-2 text-[11px] text-slate-600 space-y-2">
-                            <p id="viewMensagem" class="italic"></p>
-                            <div class="text-[10px] text-slate-400 uppercase pt-2">
-                                *** DL AUTO PEÇAS - AGRADECE A PREFERÊNCIA ***
-                            </div>
-                        </div>
-
-                    </div>
-
-                    <!-- Base denteada -->
-                    <div class="receipt-edge-bottom h-4 no-print"></div>
-                </div>
-
-            </div>
-
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs md:text-sm"
+              >
+                Salvar Pedido & Iniciar Bipagem QR Code
+              </button>
+            </form>
+          </div>
         </div>
-    </main>
+      )}
 
-    <!-- MODAL DE CLIENTES CADASTRADOS NO FIREBASE -->
-    <div id="modalClientes" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 no-print">
-        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
-            <!-- Modal Header -->
-            <div class="p-5 bg-slate-900 text-white flex items-center justify-between">
-                <div class="flex items-center space-x-2">
-                    <i class="fas fa-cloud text-amber-400 text-lg"></i>
-                    <h3 class="font-bold text-lg">Clientes Sincronizados no Firebase</h3>
+      {/* ==================================================================== */}
+      {/* MODAL: REGISTRAR OCORRÊNCIA                                          */}
+      {/* ==================================================================== */}
+      {showOccurrenceModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="bg-rose-700 text-white px-5 py-4 flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-mono text-rose-200 block">
+                  {COMPANY_INFO.nome} • {COMPANY_INFO.cnpjCompleto}
+                </span>
+                <h3 className="font-extrabold text-sm">Registrar Ocorrência de Transporte</h3>
+              </div>
+              <button
+                onClick={() => setShowOccurrenceModal(false)}
+                className="text-rose-200 hover:text-white p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateOccurrence} className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Pedido Vinculado *
+                </label>
+                <select
+                  value={occForm.orderId}
+                  onChange={e => setOccForm({ ...occForm, orderId: e.target.value })}
+                  className="w-full px-3 py-2.5 text-xs font-bold rounded-xl border border-slate-300 bg-white"
+                >
+                  {orders.map(o => (
+                    <option key={o.id} value={o.id}>
+                      {o.numeroPedido} — {o.destinatario} ({o.transportadora})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Tipo de Ocorrência *
+                  </label>
+                  <select
+                    value={occForm.tipo}
+                    onChange={e => setOccForm({ ...occForm, tipo: e.target.value })}
+                    className="w-full px-3 py-2.5 text-xs font-bold rounded-xl border border-slate-300 bg-white"
+                  >
+                    <option>Avaria na peça / embalagem</option>
+                    <option>Extravio / Sinistro</option>
+                    <option>Recusa do destinatário</option>
+                    <option>Atraso na entrega</option>
+                    <option>Divergência de volume</option>
+                  </select>
                 </div>
-                <button onclick="fecharModalClientes()" class="text-slate-400 hover:text-white text-xl p-1">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-
-            <!-- Modal Search & Content -->
-            <div class="p-4 bg-slate-50 border-b border-slate-200">
-                <div class="relative">
-                    <i class="fas fa-search absolute left-3.5 top-3 text-slate-400"></i>
-                    <input type="text" id="inputBuscaModalCliente" oninput="filtrarModalClientes(this.value)" placeholder="Buscar cliente por nome, telefone ou CPF..." class="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Gravidade *
+                  </label>
+                  <select
+                    value={occForm.gravidade}
+                    onChange={e => setOccForm({ ...occForm, gravidade: e.target.value })}
+                    className="w-full px-3 py-2.5 text-xs font-bold rounded-xl border border-slate-300 bg-white"
+                  >
+                    <option value="MEDIA">Média</option>
+                    <option value="ALTA">Alta</option>
+                    <option value="CRITICA">Crítica</option>
+                  </select>
                 </div>
-            </div>
+              </div>
 
-            <!-- Modal Table -->
-            <div class="p-4 overflow-y-auto flex-1">
-                <table class="w-full text-left text-sm">
-                    <thead class="bg-slate-100 text-slate-600 text-xs font-semibold uppercase tracking-wider sticky top-0">
-                        <tr>
-                            <th class="p-3">Nome do Cliente</th>
-                            <th class="p-3">Telefone/WhatsApp</th>
-                            <th class="p-3">CPF/CNPJ</th>
-                            <th class="p-3 text-center">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tabelaModalClientesCorpo" class="divide-y divide-slate-200">
-                        <!-- Preenchido via JS -->
-                    </tbody>
-                </table>
-            </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Descrição Detalhada *
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  placeholder="Descreva o ocorrido, protocolo da transportadora ou observações..."
+                  value={occForm.descricao}
+                  onChange={e => setOccForm({ ...occForm, descricao: e.target.value })}
+                  className="w-full px-3 py-2.5 text-xs rounded-xl border border-slate-300"
+                />
+              </div>
 
-            <!-- Modal Footer -->
-            <div class="p-4 bg-slate-100 border-t border-slate-200 flex justify-between items-center text-xs text-slate-500">
-                <span><i class="fas fa-check-circle text-emerald-600"></i> Conectado em nuvem: <strong>dlcobrancas-e4477</strong></span>
-                <button onclick="fecharModalClientes()" class="px-4 py-2 bg-slate-800 text-white font-semibold rounded-lg hover:bg-slate-900 transition">
-                    Fechar
-                </button>
-            </div>
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs md:text-sm"
+              >
+                Salvar Ocorrência & Notificar
+              </button>
+            </form>
+          </div>
         </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODAL OFICIAL: COMPROVANTE DE SAÍDA & ETIQUETA TÉRMICA QR CODE       */}
+      {/* ==================================================================== */}
+      {receiptModalOrder && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden max-h-[94vh] flex flex-col">
+            <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5">
+                <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+                <div>
+                  <h3 className="font-extrabold text-sm">
+                    Comprovante de Saída & Etiqueta Térmica QR Code
+                  </h3>
+                  <p className="text-[11px] font-mono text-blue-300">
+                    {COMPANY_INFO.nome} • {COMPANY_INFO.cnpjCompleto}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setReceiptModalOrder(null)}
+                className="text-slate-400 hover:text-white p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 overflow-y-auto bg-white text-slate-900">
+              <div className="border-2 border-slate-900 rounded-2xl p-4 sm:p-5 space-y-4">
+                {/* Cabeçalho Fixo da Etiqueta com Dados da DL AUTO PEÇAS */}
+                <div className="flex items-start justify-between border-b-2 border-slate-900 pb-3.5 gap-3">
+                  <div>
+                    <span className="text-[10px] font-black uppercase tracking-widest bg-slate-900 text-white px-2 py-0.5 rounded">
+                      COMPROVANTE OFICIAL DE EXPEDIÇÃO
+                    </span>
+                    <h4 className="text-lg sm:text-xl font-black mt-1.5 tracking-tight">
+                      {COMPANY_INFO.nome}
+                    </h4>
+                    <p className="text-xs font-mono font-bold text-slate-800">
+                      {COMPANY_INFO.cnpjCompleto}
+                    </p>
+                    <p className="text-xs font-bold text-blue-800 mt-1">
+                      Transportadora: {receiptModalOrder.transportadora}
+                    </p>
+                  </div>
+
+                  {/* QR Code Mestre de Auditoria */}
+                  <div className="border-2 border-slate-900 rounded-xl p-1.5 flex flex-col items-center bg-white shrink-0">
+                    <HighDensityQRCode
+                      value={`${COMPANY_INFO.nome}|${COMPANY_INFO.cnpj}|${receiptModalOrder.protocoloSaida}|${receiptModalOrder.hashAuditoria}`}
+                      size={92}
+                    />
+                    <span className="text-[8px] font-mono font-extrabold mt-1">
+                      QR AUDITORIA
+                    </span>
+                  </div>
+                </div>
+
+                {/* Dados do Pedido e Destinatário */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs border-b border-slate-300 pb-3">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                      IDENTIFICAÇÃO FISCAL
+                    </span>
+                    <strong className="block text-slate-900">
+                      Pedido: {receiptModalOrder.numeroPedido}
+                    </strong>
+                    <span className="block">Nota Fiscal: {receiptModalOrder.notaFiscal}</span>
+                    <span className="block font-mono text-[11px] text-slate-600">
+                      Protocolo: {receiptModalOrder.protocoloSaida}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                      DESTINATÁRIO
+                    </span>
+                    <strong className="block text-slate-900">
+                      {receiptModalOrder.destinatario}
+                    </strong>
+                    <span className="block">{receiptModalOrder.destinoCidadeUf}</span>
+                  </div>
+                </div>
+
+                {/* Lista de Peças Auditadas */}
+                <div className="space-y-1.5 text-xs">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    PEÇAS CONFERIDAS VIA QR CODE ({receiptModalOrder.itens.reduce((a, b) => a + b.qtdBipada, 0)} VOLUMES):
+                  </span>
+                  {receiptModalOrder.itens.map(it => (
+                    <div
+                      key={it.codigo}
+                      className="flex justify-between py-1 border-b border-slate-100 text-[11px]"
+                    >
+                      <span>
+                        <strong>{it.qtdBipada}x</strong> {it.codigo} — {it.descricao}
+                      </span>
+                      <span className="font-mono font-bold">
+                        {(it.pesoBrutoKg * it.qtdBipada).toFixed(2)} kg
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Bloco de Prova Jurídica / Auditoria */}
+                <div className="bg-slate-100 p-3.5 rounded-xl text-xs space-y-1.5">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Peso Bruto / Taxável Total:</span>
+                    <strong className="text-slate-900">
+                      {receiptModalOrder.itens
+                        .reduce((a, b) => a + b.pesoBrutoKg * b.qtdEsperada, 0)
+                        .toFixed(2)}{' '}
+                      kg /{' '}
+                      {receiptModalOrder.itens
+                        .reduce((a, b) => a + b.pesoTaxavelKg * b.qtdEsperada, 0)
+                        .toFixed(2)}{' '}
+                      kg
+                    </strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Conferente ({COMPANY_INFO.nome}):</span>
+                    <strong className="text-slate-900">{receiptModalOrder.conferente}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Coleta / Motorista:</span>
+                    <strong className="text-slate-900">
+                      {receiptModalOrder.motoristaRecebedor || receiptModalOrder.motoristaPlaca}
+                    </strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Data e Hora da Saída:</span>
+                    <strong className="text-slate-900">{receiptModalOrder.dataHoraSaida}</strong>
+                  </div>
+                  <div className="pt-1 border-t border-slate-200">
+                    <span className="text-[10px] text-slate-500 block">Assinatura SHA-256:</span>
+                    <strong className="font-mono text-[11px] text-emerald-700 break-all">
+                      {receiptModalOrder.hashAuditoria}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-1">
+                <button
+                  onClick={() => setReceiptModalOrder(null)}
+                  className="px-4 py-3 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  Fechar
+                </button>
+                <button
+                  onClick={() => window.print()}
+                  className="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-2 shadow-md"
+                >
+                  <Printer className="w-4 h-4" />
+                  Imprimir Etiqueta / Comprovante
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODAL DE CONFIRMAÇÃO PARA LIMPAR BASE LOCAL                          */}
+      {/* ==================================================================== */}
+      {confirmResetOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+            <h3 className="text-base font-extrabold text-slate-900">
+              Limpar todos os registros locais?
+            </h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Isso removerá todas as peças, pedidos, ocorrências e alertas salvos neste navegador, retornando o sistema da <strong>{COMPANY_INFO.nome}</strong> ao estado inicial zerado.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                onClick={() => setConfirmResetOpen(false)}
+                className="px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleClearAllSystemData}
+                className="px-4 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold"
+              >
+                Confirmar Limpeza
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* POP-UPS AUTOMÁTICOS EM TEMPO REAL (DESKTOP & MOBILE TOASTS)          */}
+      {/* ==================================================================== */}
+      <div className="fixed top-16 md:top-auto md:bottom-4 right-3 left-3 md:left-auto md:right-4 z-50 flex flex-col gap-2 md:max-w-sm pointer-events-none">
+        {activeToasts.map(toast => (
+          <div
+            key={toast.id}
+            className="pointer-events-auto bg-slate-900/95 backdrop-blur-md text-white p-3.5 rounded-2xl shadow-2xl border border-slate-700 flex items-start gap-3"
+          >
+            <div
+              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                toast.type === 'CRITICA'
+                  ? 'bg-rose-500/20 text-rose-400'
+                  : toast.type === 'SUCCESS'
+                  ? 'bg-emerald-500/20 text-emerald-400'
+                  : 'bg-blue-500/20 text-blue-400'
+              }`}
+            >
+              <Bell className="w-4 h-4" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-blue-300 truncate">
+                  {COMPANY_INFO.nome}
+                </span>
+                <button
+                  onClick={() => setActiveToasts(prev => prev.filter(t => t.id !== toast.id))}
+                  className="text-slate-400 hover:text-white"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <p className="text-xs font-extrabold text-white mt-0.5">{toast.title}</p>
+              <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">{toast.message}</p>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
-
-    <!-- FIREBASE SDK V11 (Realtime Database & App) -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getDatabase, ref, set, push, onValue, remove, child } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
-
-        // Configuração exata fornecida pelo usuário
-        const firebaseConfig = {
-            apiKey: "AIzaSyDzqK6rsEJFTTVugE7ICC4nLCUp20pSudk",
-            authDomain: "dlcobrancas-e4477.firebaseapp.com",
-            databaseURL: "https://dlcobrancas-e4477-default-rtdb.firebaseio.com",
-            projectId: "dlcobrancas-e4477",
-            storageBucket: "dlcobrancas-e4477.firebasestorage.app",
-            messagingSenderId: "745360410808",
-            appId: "1:745360410808:web:bcb80a6ae466efa0260c4d"
-        };
-
-        // Inicializa o Firebase
-        const app = initializeApp(firebaseConfig);
-        const db = getDatabase(app);
-        const clientesRef = ref(db, 'clientes');
-
-        // Disponibiliza as funções do Firebase para o escopo window para uso nos handlers legados
-        window.dbFirebase = db;
-        window.refFirebase = ref;
-        window.setFirebase = set;
-        window.pushFirebase = push;
-        window.removeFirebase = remove;
-
-        // Escutador em tempo real de clientes do Realtime Database
-        onValue(clientesRef, (snapshot) => {
-            const data = snapshot.val();
-            let lista = [];
-            if (data) {
-                lista = Object.keys(data).map(key => ({
-                    id: key,
-                    ...data[key]
-                }));
-            }
-            
-            // Atualiza o estado global de clientes
-            window.baseClientes = lista;
-            
-            // Atualiza a badge de status do Firebase
-            const badgeStatus = document.getElementById('firebaseStatusBadge');
-            if (badgeStatus) {
-                badgeStatus.innerHTML = `<i class="fas fa-check-circle text-emerald-400"></i> Firebase Conectado (${lista.length} clientes)`;
-                badgeStatus.className = "text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-700/60 font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1.5 shadow-sm";
-            }
-
-            // Atualiza a interface
-            if (typeof window.atualizarDropdownClientes === 'function') {
-                window.atualizarDropdownClientes();
-            }
-            if (typeof window.atualizarBadgeContadorClientes === 'function') {
-                window.atualizarBadgeContadorClientes();
-            }
-            if (typeof window.renderizarModalClientes === 'function') {
-                const modalInput = document.getElementById('inputBuscaModalCliente');
-                const busca = modalInput ? modalInput.value : '';
-                if (busca) {
-                    window.filtrarModalClientes(busca);
-                } else {
-                    window.renderizarModalClientes(window.baseClientes);
-                }
-            }
-        }, (error) => {
-            console.error("Erro ao conectar no Firebase Realtime Database:", error);
-            const badgeStatus = document.getElementById('firebaseStatusBadge');
-            if (badgeStatus) {
-                badgeStatus.innerHTML = `<i class="fas fa-exclamation-triangle text-amber-400"></i> Modo Offline`;
-                badgeStatus.className = "text-[10px] bg-amber-950 text-amber-300 border border-amber-700/60 font-medium px-2 py-0.5 rounded-full flex items-center gap-1";
-            }
-        });
-    </script>
-
-    <script>
-        // Dados Fixos da Loja DL AUTO PEÇAS
-        const DADOS_LOJA = {
-            nome: "DL AUTO PEÇAS",
-            cnpj: "18.615.637/0001-58",
-            endereco: "RUA HERACLIO MENDES DE CAMARGO, 3300 - CEP: 84168-260",
-            pixChave: "18.615.637/0001-58",
-            pixTitular: "DANIELLE APARECIDA BATISTA LOURENÇO"
-        };
-
-        // Estado Global do Aplicativo
-        let modoDocumento = 'CREDIARIO'; // 'CREDIARIO' ou 'COMPROVANTE'
-        let listaItens = [];
-        window.baseClientes = []; // Atualizado pelo Firebase Realtime Database
-        let clienteAtualId = null;
-        let timeoutAutoSaveCliente = null;
-
-        // Inicialização do documento
-        window.onload = function() {
-            definirDataHoje();
-            renderizarItens();
-            atualizarCupom();
-        };
-
-        // -------------------------------------------------------------
-        // GESTÃO E SINCRONIZAÇÃO EM NUVEM DE CLIENTES (FIREBASE REALTIME DB)
-        // -------------------------------------------------------------
-        function atualizarBadgeContadorClientes() {
-            const badge = document.getElementById('countClientesBadge');
-            if (badge) badge.textContent = window.baseClientes.length;
-        }
-
-        function atualizarDropdownClientes() {
-            const select = document.getElementById('selectClienteSalvo');
-            if (!select) return;
-            
-            select.innerHTML = '<option value="">-- Selecione um cliente cadastrado ou digite abaixo --</option>';
-
-            // Ordena por nome
-            const clientesOrdenados = [...window.baseClientes].sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
-
-            clientesOrdenados.forEach(cli => {
-                const opt = document.createElement('option');
-                opt.value = cli.id;
-                opt.textContent = `${cli.nome} ${cli.telefone ? ' (' + cli.telefone + ')' : ''}`;
-                if (clienteAtualId === cli.id) {
-                    opt.selected = true;
-                }
-                select.appendChild(opt);
-            });
-        }
-
-        // Auto-Save do cliente em tempo real no Firebase
-        function aoDigitarCliente() {
-            atualizarCupom();
-
-            clearTimeout(timeoutAutoSaveCliente);
-            timeoutAutoSaveCliente = setTimeout(() => {
-                salvarClienteAtualFirebase();
-            }, 800);
-        }
-
-        function salvarClienteAtualFirebase() {
-            const nome = document.getElementById('clienteNome').value.trim();
-            const telefone = document.getElementById('clienteTelefone').value.trim();
-            const documento = document.getElementById('clienteDocumento').value.trim();
-            const endereco = document.getElementById('clienteEndereco').value.trim();
-
-            if (!nome || nome.length < 2) return;
-
-            // Dados sanitizados
-            const dadosCliente = {
-                nome: nome,
-                telefone: telefone || '',
-                documento: documento || '',
-                endereco: endereco || '',
-                atualizadoEm: new Date().toISOString()
-            };
-
-            if (window.dbFirebase && window.refFirebase && window.setFirebase) {
-                if (!clienteAtualId) {
-                    // Verifica se já existe um cliente cadastrado com o mesmo nome
-                    const clienteExistente = window.baseClientes.find(c => (c.nome || '').toLowerCase() === nome.toLowerCase());
-                    if (clienteExistente) {
-                        clienteAtualId = clienteExistente.id;
-                        const clientRef = window.refFirebase(window.dbFirebase, 'clientes/' + clienteAtualId);
-                        window.setFirebase(clientRef, dadosCliente);
-                    } else {
-                        // Cria um novo nó no Firebase usando o push
-                        const newRef = window.pushFirebase(window.refFirebase(window.dbFirebase, 'clientes'));
-                        clienteAtualId = newRef.key;
-                        window.setFirebase(newRef, dadosCliente);
-                    }
-                } else {
-                    // Atualiza o nó existente
-                    const clientRef = window.refFirebase(window.dbFirebase, 'clientes/' + clienteAtualId);
-                    window.setFirebase(clientRef, dadosCliente);
-                }
-            }
-        }
-
-        function selecionarClienteCadastrado(id) {
-            if (!id) {
-                clienteAtualId = null;
-                return;
-            }
-
-            const cli = window.baseClientes.find(c => c.id === id);
-            if (cli) {
-                clienteAtualId = cli.id;
-                document.getElementById('clienteNome').value = cli.nome || '';
-                document.getElementById('clienteTelefone').value = cli.telefone || '';
-                document.getElementById('clienteDocumento').value = cli.documento || '';
-                document.getElementById('clienteEndereco').value = cli.endereco || '';
-
-                atualizarCupom();
-                exibirToast(`Cliente ${cli.nome} carregado do Firebase!`);
-            }
-        }
-
-        function abrirModalClientes() {
-            renderizarModalClientes(window.baseClientes);
-            document.getElementById('modalClientes').classList.remove('hidden');
-        }
-
-        function fecharModalClientes() {
-            document.getElementById('modalClientes').classList.add('hidden');
-        }
-
-        function filtrarModalClientes(termo) {
-            termo = (termo || '').toLowerCase().trim();
-            if (!termo) {
-                renderizarModalClientes(window.baseClientes);
-                return;
-            }
-            const filtrados = window.baseClientes.filter(c => 
-                (c.nome && c.nome.toLowerCase().includes(termo)) ||
-                (c.telefone && c.telefone.includes(termo)) ||
-                (c.documento && c.documento.includes(termo))
-            );
-            renderizarModalClientes(filtrados);
-        }
-
-        function renderizarModalClientes(lista) {
-            const tbody = document.getElementById('tabelaModalClientesCorpo');
-            if (!tbody) return;
-            tbody.innerHTML = '';
-
-            if (!lista || lista.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-slate-400 italic">Nenhum cliente cadastrado no Firebase.</td></tr>`;
-                return;
-            }
-
-            lista.forEach(cli => {
-                const tr = document.createElement('tr');
-                tr.className = 'hover:bg-slate-50 transition';
-                tr.innerHTML = `
-                    <td class="p-3 font-semibold text-slate-800">${cli.nome || '---'}</td>
-                    <td class="p-3 text-slate-600">${cli.telefone || '---'}</td>
-                    <td class="p-3 text-slate-600 font-mono text-xs">${cli.documento || '---'}</td>
-                    <td class="p-3 text-center space-x-1">
-                        <button onclick="carregarEFecharModal('${cli.id}')" class="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold px-2.5 py-1 rounded text-xs transition" title="Selecionar para o Extrato">
-                            <i class="fas fa-check"></i> Selecionar
-                        </button>
-                        <button onclick="excluirClienteFirebase('${cli.id}')" class="bg-red-100 hover:bg-red-200 text-red-700 px-2 py-1 rounded text-xs transition" title="Excluir do Firebase">
-                            <i class="fas fa-trash-alt"></i>
-                        </button>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
-        }
-
-        function carregarEFecharModal(id) {
-            selecionarClienteCadastrado(id);
-            fecharModalClientes();
-        }
-
-        function excluirClienteFirebase(id) {
-            if (confirm('Deseja realmente remover este cliente do banco de dados do Firebase?')) {
-                if (window.dbFirebase && window.refFirebase && window.removeFirebase) {
-                    const clientRef = window.refFirebase(window.dbFirebase, 'clientes/' + id);
-                    window.removeFirebase(clientRef).then(() => {
-                        if (clienteAtualId === id) clienteAtualId = null;
-                        exibirToast('Cliente excluído do Firebase.', 'alerta');
-                    }).catch((err) => {
-                        console.error('Erro ao excluir cliente:', err);
-                        exibirToast('Erro ao excluir cliente do Firebase.', 'erro');
-                    });
-                }
-            }
-        }
-
-        // -------------------------------------------------------------
-        // CONTROLE DO CUPOM E MODO DE DOCUMENTO
-        // -------------------------------------------------------------
-        function setModoDocumento(modo) {
-            modoDocumento = modo;
-            
-            const btnCred = document.getElementById('btnModoCrediario');
-            const btnComp = document.getElementById('btnModoComprovante');
-            const badge = document.getElementById('badgeModoAtual');
-            const lblWhats = document.getElementById('lblBtnWhats');
-
-            if (modo === 'COMPROVANTE') {
-                btnComp.className = 'px-3 py-1.5 rounded-lg transition bg-emerald-600 text-white shadow font-bold';
-                btnCred.className = 'px-3 py-1.5 rounded-lg transition text-slate-600 hover:text-slate-900';
-                badge.textContent = 'COMPROVANTE PAGO';
-                badge.className = 'text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full';
-                lblWhats.textContent = 'Enviar Comprovante Pago (WhatsApp)';
-            } else {
-                btnCred.className = 'px-3 py-1.5 rounded-lg transition bg-amber-500 text-slate-900 shadow font-bold';
-                btnComp.className = 'px-3 py-1.5 rounded-lg transition text-slate-600 hover:text-slate-900';
-                badge.textContent = 'CREDIARIO';
-                badge.className = 'text-[10px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full';
-                lblWhats.textContent = 'Enviar Extrato no WhatsApp';
-            }
-
-            atualizarCupom();
-        }
-
-        function definirDataHoje() {
-            const hoje = new Date().toISOString().split('T')[0];
-            document.getElementById('inputItemData').value = hoje;
-            document.getElementById('dataEmissao').value = hoje;
-            document.getElementById('dataVencimento').value = hoje;
-        }
-
-        function formatarMoeda(valor) {
-            return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor || 0);
-        }
-
-        function formatarDataBR(dataIso) {
-            if (!dataIso) return '';
-            const partes = dataIso.split('-');
-            if (partes.length !== 3) return dataIso;
-            return `${partes[2]}/${partes[1]}/${partes[0]}`;
-        }
-
-        // Adicionar peça
-        function adicionarItem(event) {
-            event.preventDefault();
-            const data = document.getElementById('inputItemData').value;
-            const desc = document.getElementById('inputItemDesc').value.trim();
-            const qtd = parseInt(document.getElementById('inputItemQtd').value) || 1;
-            const valorUnit = parseFloat(document.getElementById('inputItemValor').value);
-
-            if (!desc || isNaN(valorUnit) || valorUnit <= 0 || qtd <= 0) {
-                exibirToast('Informe a descrição, quantidade e valor válidos.', 'erro');
-                return;
-            }
-
-            const novoItem = {
-                id: Date.now(),
-                data: data,
-                descricao: desc,
-                qtd: qtd,
-                valorUnit: valorUnit,
-                valorTotal: qtd * valorUnit,
-                pago: modoDocumento === 'COMPROVANTE'
-            };
-
-            listaItens.push(novoItem);
-            document.getElementById('inputItemDesc').value = '';
-            document.getElementById('inputItemQtd').value = '1';
-            document.getElementById('inputItemValor').value = '';
-            document.getElementById('inputItemDesc').focus();
-            
-            renderizarItens();
-            atualizarCupom();
-            exibirToast('Peça adicionada ao extrato!');
-        }
-
-        function alternarStatusPago(id) {
-            const item = listaItens.find(i => i.id === id);
-            if (item) {
-                item.pago = !item.pago;
-                renderizarItens();
-                atualizarCupom();
-                exibirToast(item.pago ? 'Item marcado como PAGO' : 'Item marcado em ABERTO');
-            }
-        }
-
-        function marcarTodosItens(statusPago) {
-            listaItens.forEach(i => i.pago = statusPago);
-            renderizarItens();
-            atualizarCupom();
-            exibirToast(statusPago ? 'Todos os itens quitados!' : 'Todos os itens em aberto.');
-        }
-
-        function removerItem(id) {
-            listaItens = listaItens.filter(item => item.id !== id);
-            renderizarItens();
-            atualizarCupom();
-            exibirToast('Peça removida.', 'alerta');
-        }
-
-        function renderizarItens() {
-            const tbody = document.getElementById('tabelaItensCorpo');
-            tbody.innerHTML = '';
-
-            if (listaItens.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="6" class="p-4 text-center text-slate-400 italic">
-                            Nenhuma peça cadastrada. Adicione no formulário acima.
-                        </td>
-                    </tr>
-                `;
-                return;
-            }
-
-            listaItens.forEach(item => {
-                const tr = document.createElement('tr');
-                tr.className = item.pago ? 'bg-emerald-50/50 hover:bg-emerald-50 transition' : 'hover:bg-slate-50 transition';
-
-                tr.innerHTML = `
-                    <td class="p-3 text-center">
-                        <button type="button" onclick="alternarStatusPago(${item.id})" class="px-2 py-1 rounded text-xs font-bold transition ${item.pago ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800 hover:bg-amber-200'}">
-                            ${item.pago ? '<i class="fas fa-check-circle"></i> PAGO' : '<i class="fas fa-clock"></i> ABERTO'}
-                        </button>
-                    </td>
-                    <td class="p-3 text-slate-600 font-mono text-xs">${formatarDataBR(item.data)}</td>
-                    <td class="p-3 font-medium text-slate-800 ${item.pago ? 'line-through text-slate-500' : ''}">${item.descricao}</td>
-                    <td class="p-3 text-center text-slate-700 font-semibold">${item.qtd}</td>
-                    <td class="p-3 text-right font-bold text-slate-900">${formatarMoeda(item.valorTotal)}</td>
-                    <td class="p-3 text-center">
-                        <button onclick="removerItem(${item.id})" title="Remover" class="text-red-500 hover:text-red-700 p-1 rounded transition">
-                            <i class="fas fa-trash-alt"></i>
-                        </button>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
-        }
-
-        // CÁLCULOS DE TOTAIS
-        function calcularSubtotalGeral() {
-            return listaItens.reduce((acc, item) => acc + item.valorTotal, 0);
-        }
-
-        function calcularSubtotalPagos() {
-            return listaItens.filter(i => i.pago).reduce((acc, item) => acc + item.valorTotal, 0);
-        }
-
-        function calcularTotalFinalGeral() {
-            const subtotal = calcularSubtotalGeral();
-            const desconto = parseFloat(document.getElementById('valorDesconto').value) || 0;
-            const acrescimo = parseFloat(document.getElementById('valorAcrescimo').value) || 0;
-            return Math.max(0, subtotal - desconto + acrescimo);
-        }
-
-        function calcularTotalFinalPagos() {
-            const subtotalGeral = calcularSubtotalGeral();
-            const subtotalPagos = calcularSubtotalPagos();
-            if (subtotalGeral === 0) return 0;
-            
-            const proporcao = subtotalPagos / subtotalGeral;
-            const desconto = parseFloat(document.getElementById('valorDesconto').value) || 0;
-            const acrescimo = parseFloat(document.getElementById('valorAcrescimo').value) || 0;
-            
-            return Math.max(0, subtotalPagos - (desconto * proporcao) + (acrescimo * proporcao));
-        }
-
-        function atualizarCupom() {
-            // Cliente e Datas
-            const cliNome = document.getElementById('clienteNome').value || '---------------------';
-            const cliTel = document.getElementById('clienteTelefone').value;
-            const cliDoc = document.getElementById('clienteDocumento').value;
-            const cliEnd = document.getElementById('clienteEndereco').value;
-            const dtEmissao = document.getElementById('dataEmissao').value;
-            const dtVenc = document.getElementById('dataVencimento').value;
-
-            document.getElementById('viewClienteNome').textContent = cliNome;
-            
-            const telWrapper = document.getElementById('viewClienteTelWrapper');
-            if (cliTel) {
-                document.getElementById('viewClienteTel').textContent = cliTel;
-                telWrapper.style.display = 'block';
-            } else {
-                telWrapper.style.display = 'none';
-            }
-
-            const docWrapper = document.getElementById('viewClienteDocWrapper');
-            if (cliDoc) {
-                document.getElementById('viewClienteDoc').textContent = cliDoc;
-                docWrapper.style.display = 'block';
-            } else {
-                docWrapper.style.display = 'none';
-            }
-
-            const endWrapper = document.getElementById('viewClienteEndWrapper');
-            if (cliEnd) {
-                document.getElementById('viewClienteEnd').textContent = cliEnd;
-                endWrapper.style.display = 'block';
-            } else {
-                endWrapper.style.display = 'none';
-            }
-
-            document.getElementById('viewDataEmissao').textContent = dtEmissao ? `Emissão: ${formatarDataBR(dtEmissao)}` : 'Emissão: --/--/----';
-            document.getElementById('viewDataVencimento').textContent = dtVenc ? (modoDocumento === 'COMPROVANTE' ? `Pago em: ${formatarDataBR(dtVenc)}` : `Venc: ${formatarDataBR(dtVenc)}`) : '';
-
-            // Mensagem
-            document.getElementById('viewMensagem').textContent = document.getElementById('mensagemAgradecimento').value;
-
-            // Ajuste do Título e Marca d'água de acordo com o modo
-            const watermark = document.getElementById('watermarkStatus');
-            const tituloDoc = document.getElementById('viewTituloDoc');
-            const headerTabela = document.getElementById('viewHeaderTabela');
-            const lblTotalFinal = document.getElementById('lblTotalFinalView');
-            const valTotalView = document.getElementById('viewValorTotal');
-
-            if (modoDocumento === 'COMPROVANTE') {
-                watermark.textContent = 'RECEBIDO / QUITADO';
-                watermark.className = 'absolute top-12 right-6 border-2 border-emerald-600 text-emerald-600 font-bold px-3 py-1 rounded text-xs uppercase tracking-widest rotate-12 select-none pointer-events-none bg-emerald-50/80';
-                tituloDoc.textContent = 'COMPROVANTE DE PAGAMENTO';
-                headerTabela.textContent = 'PEÇAS QUITADAS / RECEBIDAS';
-                lblTotalFinal.textContent = 'TOTAL PAGO / RECEBIDO:';
-                valTotalView.className = 'text-base text-emerald-600 font-bold';
-            } else {
-                watermark.textContent = 'CREDIÁRIO EM ABERTO';
-                watermark.className = 'absolute top-12 right-6 border-2 border-red-500/30 text-red-500/40 font-bold px-3 py-1 rounded text-xs uppercase tracking-widest rotate-12 select-none pointer-events-none';
-                tituloDoc.textContent = 'EXTRATO DE CREDIÁRIO';
-                headerTabela.textContent = 'RELAÇÃO DE PEÇAS / DÉBITOS';
-                lblTotalFinal.textContent = 'TOTAL EM ABERTO:';
-                valTotalView.className = 'text-base text-red-600 font-bold';
-            }
-
-            // Renderizar itens no cupom
-            const containerViewItens = document.getElementById('viewListaItens');
-            containerViewItens.innerHTML = '';
-
-            const itensExibir = modoDocumento === 'COMPROVANTE' ? listaItens.filter(i => i.pago) : listaItens;
-
-            if (itensExibir.length === 0) {
-                containerViewItens.innerHTML = `<div class="text-center py-4 text-slate-400 italic">${modoDocumento === 'COMPROVANTE' ? 'Nenhuma peça quitada selecionada.' : 'Nenhuma peça pendente.'}</div>`;
-            } else {
-                itensExibir.forEach(item => {
-                    const row = document.createElement('div');
-                    row.className = 'grid grid-cols-12 gap-1 py-1 border-b border-slate-100 items-start';
-                    row.innerHTML = `
-                        <span class="col-span-3 text-[10px] text-slate-500">${formatarDataBR(item.data)}</span>
-                        <span class="col-span-5 font-medium text-slate-800 break-words">${item.descricao} ${modoDocumento === 'CREDIARIO' && item.pago ? '<span class="text-[9px] text-emerald-600 font-bold">(PAGO)</span>' : ''}</span>
-                        <span class="col-span-1 text-center font-bold text-slate-600">${item.qtd}</span>
-                        <span class="col-span-3 text-right font-bold text-slate-900">${formatarMoeda(item.valorTotal)}</span>
-                    `;
-                    containerViewItens.appendChild(row);
-                });
-            }
-
-            // Totais Exibidos
-            const subtotal = modoDocumento === 'COMPROVANTE' ? calcularSubtotalPagos() : calcularSubtotalGeral();
-            const totalFinal = modoDocumento === 'COMPROVANTE' ? calcularTotalFinalPagos() : calcularTotalFinalGeral();
-            const desconto = parseFloat(document.getElementById('valorDesconto').value) || 0;
-            const acrescimo = parseFloat(document.getElementById('valorAcrescimo').value) || 0;
-
-            document.getElementById('formValorTotal').textContent = formatarMoeda(calcularTotalFinalGeral());
-            document.getElementById('formValorPagoTotal').textContent = formatarMoeda(calcularTotalFinalPagos());
-
-            document.getElementById('viewSubtotal').textContent = formatarMoeda(subtotal);
-            valTotalView.textContent = formatarMoeda(totalFinal);
-
-            // Desconto / Acréscimo
-            const descRow = document.getElementById('viewDescontoRow');
-            if (desconto > 0) {
-                document.getElementById('viewDesconto').textContent = `- ${formatarMoeda(desconto)}`;
-                descRow.classList.remove('hidden');
-            } else {
-                descRow.classList.add('hidden');
-            }
-
-            const acrRow = document.getElementById('viewAcrescimoRow');
-            if (acrescimo > 0) {
-                document.getElementById('viewAcrescimo').textContent = `+ ${formatarMoeda(acrescimo)}`;
-                acrRow.classList.remove('hidden');
-            } else {
-                acrRow.classList.add('hidden');
-            }
-        }
-
-        // AÇÃO AUTOMÁTICA: Copiar PIX e Gerar Comprovante
-        function copiarChavePixEQuitar() {
-            marcarTodosItens(true);
-            setModoDocumento('COMPROVANTE');
-            copiarParaClipboard(DADOS_LOJA.pixChave, 'Chave PIX copiada e Comprovante de Pagamento gerado!');
-        }
-
-        function gerarTextoWhatsApp() {
-            const cliNome = document.getElementById('clienteNome').value || 'Cliente';
-            const dtEmissao = document.getElementById('dataEmissao').value;
-            const dtVenc = document.getElementById('dataVencimento').value;
-            const msgFinal = document.getElementById('mensagemAgradecimento').value;
-
-            const agora = new Date();
-            const horaAtual = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-
-            let texto = `⚙️ *${DADOS_LOJA.nome}*\n`;
-            texto += `CNPJ: ${DADOS_LOJA.cnpj}\n`;
-            texto += `${DADOS_LOJA.endereco}\n`;
-            texto += `----------------------------------------\n`;
-
-            if (modoDocumento === 'COMPROVANTE') {
-                const totalPago = calcularTotalFinalPagos();
-                const itensPagos = listaItens.filter(i => i.pago);
-
-                texto += `✅ *RECEBIDO / COMPROVANTE DE PAGAMENTO*\n`;
-                texto += `👤 *Cliente:* ${cliNome}\n`;
-                if (dtVenc) texto += `📅 *Data Pagamento:* ${formatarDataBR(dtVenc)} às ${horaAtual}\n`;
-                texto += `----------------------------------------\n\n`;
-                texto += `🔧 *PEÇAS QUITADAS / RECEBIDAS:*\n\n`;
-
-                if (itensPagos.length === 0) {
-                    texto += `_Todas as peças do extrato_\n\n`;
-                } else {
-                    itensPagos.forEach((item) => {
-                        texto += `✔️ *${item.descricao}*\n`;
-                        texto += `   🗓️ ${formatarDataBR(item.data)} | Qtd: ${item.qtd}x | Total: *${formatarMoeda(item.valorTotal)}*\n\n`;
-                    });
-                }
-
-                texto += `----------------------------------------\n`;
-                texto += `💰 *VALOR TOTAL RECEBIDO: ${formatarMoeda(totalPago)}*\n`;
-                texto += `STATUS: *PAGO / QUITADO VIA PIX* ✅\n`;
-                texto += `----------------------------------------\n\n`;
-                texto += `Confirmamos o recebimento do valor acima no PIX em nome de *${DADOS_LOJA.pixTitular}*.\n\n`;
-
-            } else {
-                const totalAberto = calcularTotalFinalGeral();
-
-                texto += `📄 *EXTRATO DE CREDIÁRIO / PEÇAS*\n`;
-                texto += `👤 *Cliente:* ${cliNome}\n`;
-                if (dtEmissao) texto += `📅 *Emissão:* ${formatarDataBR(dtEmissao)}\n`;
-                if (dtVenc) texto += `⏳ *Vencimento:* ${formatarDataBR(dtVenc)}\n`;
-                texto += `----------------------------------------\n\n`;
-                texto += `🔧 *RELAÇÃO DE PEÇAS / DÉBITOS:*\n\n`;
-
-                if (listaItens.length === 0) {
-                    texto += `_Nenhuma peça cadastrada._\n\n`;
-                } else {
-                    listaItens.forEach((item, i) => {
-                        texto += `${i + 1}. *${item.descricao}* ${item.pago ? '✅ _(PAGO)_' : ''}\n`;
-                        texto += `   🗓️ ${formatarDataBR(item.data)} | Qtd: ${item.qtd}x | Total: *${formatarMoeda(item.valorTotal)}*\n\n`;
-                    });
-                }
-
-                texto += `----------------------------------------\n`;
-                texto += `💰 *TOTAL EM ABERTO: ${formatarMoeda(totalAberto)}*\n`;
-                texto += `----------------------------------------\n\n`;
-
-                texto += `🔑 *CHAVE PIX PARA PAGAMENTO (CNPJ):*\n`;
-                texto += `👉 \`${DADOS_LOJA.pixChave}\`\n`;
-                texto += `👤 *Titular:* ${DADOS_LOJA.pixTitular}\n\n`;
-            }
-
-            if (msgFinal) {
-                texto += `💬 _${msgFinal}_\n\n`;
-            }
-
-            texto += `Atenciosamente, *${DADOS_LOJA.nome}* 🙏`;
-
-            return texto;
-        }
-
-        function enviarWhatsApp() {
-            const telefoneInput = document.getElementById('clienteTelefone').value;
-            const numLimpo = telefoneInput.replace(/\D/g, '');
-            const textoMsg = encodeURIComponent(gerarTextoWhatsApp());
-            
-            let url = '';
-            if (numLimpo.length >= 10) {
-                const ddi = numLimpo.startsWith('55') ? numLimpo : '55' + numLimpo;
-                url = `https://api.whatsapp.com/send?phone=${ddi}&text=${textoMsg}`;
-            } else {
-                url = `https://api.whatsapp.com/send?text=${textoMsg}`;
-            }
-
-            window.open(url, '_blank');
-        }
-
-        function copiarTextoWhatsApp() {
-            const texto = gerarTextoWhatsApp();
-            copiarParaClipboard(texto, 'Texto formatado para o WhatsApp copiado!');
-        }
-
-        function copiarParaClipboard(texto, msgSucesso) {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(texto).then(() => {
-                    exibirToast(msgSucesso);
-                }).catch(() => {
-                    fallbackCopiar(texto, msgSucesso);
-                });
-            } else {
-                fallbackCopiar(texto, msgSucesso);
-            }
-        }
-
-        function fallbackCopiar(texto, msgSucesso) {
-            const ta = document.createElement("textarea");
-            ta.value = texto;
-            ta.style.position = "fixed";
-            ta.style.opacity = "0";
-            document.body.appendChild(ta);
-            ta.focus();
-            ta.select();
-            try {
-                document.execCommand('copy');
-                exibirToast(msgSucesso);
-            } catch (err) {
-                exibirToast('Não foi possível copiar.', 'erro');
-            }
-            document.body.removeChild(ta);
-        }
-
-        function imprimirCupom() {
-            window.print();
-        }
-
-        function novoCrediario() {
-            clienteAtualId = null;
-            const sel = document.getElementById('selectClienteSalvo');
-            if (sel) sel.value = '';
-            
-            document.getElementById('clienteNome').value = '';
-            document.getElementById('clienteTelefone').value = '';
-            document.getElementById('clienteDocumento').value = '';
-            document.getElementById('clienteEndereco').value = '';
-            document.getElementById('dataVencimento').value = '';
-            document.getElementById('valorDesconto').value = '0';
-            document.getElementById('valorAcrescimo').value = '0';
-            document.getElementById('mensagemAgradecimento').value = '';
-            
-            listaItens = [];
-            modoDocumento = 'CREDIARIO';
-            setModoDocumento('CREDIARIO');
-            definirDataHoje();
-            renderizarItens();
-            atualizarCupom();
-            exibirToast('Pronto para um novo cliente e lista de peças!', 'alerta');
-        }
-
-        function exibirToast(mensagem, tipo = 'sucesso') {
-            const toast = document.getElementById('toast');
-            const toastMsg = document.getElementById('toast-message');
-            const toastIcon = document.getElementById('toast-icon');
-
-            toastMsg.textContent = mensagem;
-
-            if (tipo === 'erro') {
-                toastIcon.className = 'fas fa-exclamation-circle text-red-400 text-lg';
-            } else if (tipo === 'alerta') {
-                toastIcon.className = 'fas fa-info-circle text-amber-400 text-lg';
-            } else {
-                toastIcon.className = 'fas fa-check-circle text-emerald-400 text-lg';
-            }
-
-            toast.classList.remove('translate-y-20', 'opacity-0');
-            toast.classList.add('translate-y-0', 'opacity-100');
-
-            setTimeout(() => {
-                toast.classList.remove('translate-y-0', 'opacity-100');
-                toast.classList.add('translate-y-20', 'opacity-0');
-            }, 3000);
-        }
-    </script>
-</body>
-</html>
+  );
+}
